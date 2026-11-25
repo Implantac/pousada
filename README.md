@@ -45,10 +45,10 @@ npm run dev                  # http://localhost:3000
 No SQL Editor do Supabase (uma vez):
 
 ```sql
--- cria usuário admin@pousadasossego.com.br / senha: TroqueEstaSenha!2026
+-- cria o usuário admin (defina uma senha forte no lugar de TROQUE_ESTA_SENHA)
 insert into auth.users (instance_id, id, aud, role, email, encrypted_password, email_confirmed_at, raw_app_meta_data, raw_user_meta_data, created_at, updated_at)
 values ('00000000-0000-0000-0000-000000000000', gen_random_uuid(), 'authenticated', 'authenticated',
-        'admin@pousadasossego.com.br', crypt('TroqueEstaSenha!2026', gen_salt('bf')),
+        'admin@pousadasossego.com.br', crypt('TROQUE_ESTA_SENHA', gen_salt('bf')),
         now(), '{"provider":"email","providers":["email"]}', '{"nome":"Administrador"}', now(), now());
 
 insert into public.perfis (id, nome, email, nivel, ativo)
