@@ -1,0 +1,105 @@
+import Link from "next/link";
+import { supabaseServer } from "@/lib/supabase/server";
+import { fmtMoeda, fmtData } from "@/lib/utils";
+import { PageHeader, Banner, StatusBadge, EmptyState } from "@/components/ui";
+import { setReservaStatus } from "../actions";
+import { Plus, ArrowRightToLine, ArrowLeftToLine, Ban } from "lucide-react";
+
+export const dynamic = "force-dynamic";
+
+export default async function ReservasPage({ searchParams }: { searchParams: { ok?: string; erro?: string; q?: string; status?: string } }) {
+  const supabase = supabaseServer();
+  const q = (searchParams.q || "").trim();
+  const status = searchParams.status || "";
+
+  let query = supabase
+    .from("reservas")
+    .select("id, checkin, checkout, diarias, valor_total, valor_pago, status, observacoes, acomodacoes(nome), clientes(nome), formas_pagamento(nome)")
+    .order("checkin", { ascending: false })
+    .limit(200);
+  if (status) query = query.eq("status", status);
+
+  const { data: rows, error } = await query;
+  let list = (rows || []) as any[];
+  if (q) {
+    const needle = q.toLowerCase();
+    list = list.filter((r) =>
+      [r.clientes?.nome, r.acomodacoes?.nome, String(r.id)].filter(Boolean).join(" ").toLowerCase().includes(needle)
+    );
+  }
+
+  return (
+    <>
+      <PageHeader
+        title="Reservas"
+        subtitle="Gestão completa de reservas, check-in e check-out"
+        actions={<Link href="/reservas/nova" className="btn-brass"><Plus size={16} /> Nova reserva</Link>}
+      />
+      <Banner searchParams={searchParams} />
+      {error && <div className="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-2 text-sm text-red-700">Erro ao carregar: {error.message}</div>}
+
+      <form method="get" className="card mb-4 flex flex-wrap items-center gap-2 p-3">
+        <input name="q" defaultValue={q} placeholder="Buscar por hóspede, acomodação ou nº…" className="input max-w-xs flex-1" />
+        <select name="status" defaultValue={status} className="input w-auto">
+          <option value="">Todos os status</option>
+          <option value="reservada">Reservadas</option>
+          <option value="checkin">Hospedados</option>
+          <option value="checkout">Finalizadas</option>
+          <option value="cancelada">Canceladas</option>
+        </select>
+        <button className="btn-primary">Filtrar</button>
+      </form>
+
+      <div className="card overflow-hidden">
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[900px]">
+            <thead className="bg-pine-100/50">
+              <tr>
+                <th className="th">#</th><th className="th">Hóspede</th><th className="th">Acomodação</th>
+                <th className="th">Período</th><th className="th">Diárias</th><th className="th">Total</th><th className="th">Pago</th>
+                <th className="th">Status</th><th className="th text-right">Ações</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-pine-100">
+              {list.map((r) => (
+                <tr key={r.id} className="transition hover:bg-cream">
+                  <td className="td font-semibold text-pine-800">#{r.id}</td>
+                  <td className="td">{r.clientes?.nome ?? "Cliente avulso"}</td>
+                  <td className="td">{r.acomodacoes?.nome}</td>
+                  <td className="td whitespace-nowrap">{fmtData(r.checkin)} → {fmtData(r.checkout)}</td>
+                  <td className="td">{r.diarias}</td>
+                  <td className="td">{fmtMoeda(r.valor_total)}</td>
+                  <td className="td">{fmtMoeda(r.valor_pago)}</td>
+                  <td className="td"><StatusBadge status={r.status} /></td>
+                  <td className="td">
+                    <div className="flex justify-end gap-1.5">
+                      {r.status === "reservada" && (
+                        <form action={setReservaStatus}>
+                          <input type="hidden" name="id" value={r.id} /><input type="hidden" name="status" value="checkin" />
+                          <button title="Fazer check-in" className="rounded-lg border border-emerald-200 p-2 text-emerald-700 transition hover:bg-emerald-50"><ArrowRightToLine size={16} /></button>
+                        </form>
+                      )}
+                      {r.status === "checkin" && (
+                        <form action={setReservaStatus}>
+                          <input type="hidden" name="id" value={r.id} /><input type="hidden" name="status" value="checkout" />
+                          <button title="Fazer check-out" className="rounded-lg border border-sky-200 p-2 text-sky-700 transition hover:bg-sky-50"><ArrowLeftToLine size={16} /></button>
+                        </form>
+                      )}
+                      {(r.status === "reservada" || r.status === "checkin") && (
+                        <form action={setReservaStatus}>
+                          <input type="hidden" name="id" value={r.id} /><input type="hidden" name="status" value="cancelada" />
+                          <button title="Cancelar reserva" className="rounded-lg border border-red-200 p-2 text-red-600 transition hover:bg-red-50"><Ban size={16} /></button>
+                        </form>
+                      )}
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {list.length === 0 && <div className="p-6"><EmptyState title="Nenhuma reserva encontrada" hint="Ajuste os filtros ou crie uma nova reserva." /></div>}
+        </div>
+      </div>
+    </>
+  );
+}

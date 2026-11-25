@@ -1,0 +1,63 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: light;
+}
+
+html,
+body {
+  height: 100%;
+}
+
+body {
+  background: #faf8f3;
+  color: #12352b;
+  -webkit-font-smoothing: antialiased;
+}
+
+@layer components {
+  .card {
+    @apply rounded-2xl border border-pine-100 bg-white shadow-card;
+  }
+  .input {
+    @apply w-full rounded-xl border border-pine-100 bg-white px-3 py-2 text-sm outline-none transition placeholder:text-pine-600/40 focus:border-brass-400 focus:ring-2 focus:ring-brass-400/30;
+  }
+  .label {
+    @apply mb-1 block text-[11px] font-semibold uppercase tracking-wider text-pine-600;
+  }
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition active:scale-[.98];
+  }
+  .btn-primary {
+    @apply btn bg-pine-800 text-cream hover:bg-pine-700;
+  }
+  .btn-brass {
+    @apply btn bg-brass-400 text-pine-950 hover:bg-brass-300;
+  }
+  .btn-ghost {
+    @apply btn border border-pine-100 text-pine-800 hover:bg-pine-100/60;
+  }
+  .btn-danger {
+    @apply btn border border-red-200 text-red-700 hover:bg-red-50;
+  }
+  .th {
+    @apply px-4 py-2.5 text-left text-[11px] font-semibold uppercase tracking-wider text-pine-600;
+  }
+  .td {
+    @apply px-4 py-2.5 align-middle text-sm;
+  }
+  .badge {
+    @apply inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold;
+  }
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-thumb {
+  background: #cbd8cf;
+  border-radius: 8px;
+}

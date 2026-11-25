@@ -1,0 +1,477 @@
+"use server";
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { createClient } from "@supabase/supabase-js";
+import { supabaseServer } from "@/lib/supabase/server";
+import { diffDias, parseMoeda, parseNum, clampInt, hojeISO } from "@/lib/utils";
+
+// ---------- helpers internos (não exportados) ----------
+async function getCtx() {
+  const supabase = supabaseServer();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  return { supabase, user };
+}
+
+async function requireAdmin() {
+  const { supabase, user } = await getCtx();
+  if (!user) redirect("/login");
+  const { data: perfil } = await supabase.from("perfis").select("nivel").eq("id", user.id).maybeSingle();
+  if (perfil?.nivel !== 1) redirect("/?erro=" + encodeURIComponent("Apenas administradores podem fazer isso."));
+  return { supabase, user };
+}
+
+async function audit(supabase: any, userId: string | undefined, acao: string, tabela: string, descricao: string) {
+  try {
+    await supabase.from("logs").insert({ user_id: userId ?? null, acao, tabela, descricao });
+  } catch {
+    /* auditoria nunca derruba a operação principal */
+  }
+}
+
+const ok = (path: string, msg: string): never => redirect(`${path}?ok=${encodeURIComponent(msg)}`);
+const fail = (path: string, msg: string): never => redirect(`${path}?erro=${encodeURIComponent(msg)}`);
+const errMsg = (e: unknown) => (e instanceof Error ? e.message : String(e)).slice(0, 180);
+
+// ================= CLIENTES =================
+export async function saveCliente(formData: FormData) {
+  const { supabase, user } = await getCtx();
+  if (!user) redirect("/login");
+  const id = String(formData.get("id") || "");
+  const payload: Record<string, unknown> = {
+    nome: String(formData.get("nome") || "").trim(),
+    cpf: String(formData.get("cpf") || "").trim() || null,
+    rg: String(formData.get("rg") || "").trim() || null,
+    data_nascimento: String(formData.get("data_nascimento") || "") || null,
+    telefone: String(formData.get("telefone") || "").trim() || null,
+    celular: String(formData.get("celular") || "").trim() || null,
+    email: String(formData.get("email") || "").trim() || null,
+    cep: String(formData.get("cep") || "").trim() || null,
+    endereco: String(formData.get("endereco") || "").trim() || null,
+    numero: String(formData.get("numero") || "").trim() || null,
+    bairro: String(formData.get("bairro") || "").trim() || null,
+    cidade: String(formData.get("cidade") || "").trim() || null,
+    uf: String(formData.get("uf") || "").trim().toUpperCase() || null,
+  };
+  if (!payload.nome) fail("/clientes", "Nome é obrigatório.");
+  let error;
+  if (id) {
+    ({ error } = await supabase.from("clientes").update(payload).eq("id", id));
+  } else {
+    ({ error } = await supabase.from("clientes").insert(payload));
+  }
+  if (error) fail("/clientes", `Erro ao salvar cliente: ${errMsg(error)}`);
+  await audit(supabase, user.id, id ? "edição" : "cadastro", "clientes", `Cliente ${id ? "atualizado" : "cadastrado"}: ${payload.nome}`);
+  revalidatePath("/clientes");
+  ok("/clientes", id ? "Cliente atualizado." : "Cliente cadastrado.");
+}
+
+export async function toggleCliente(formData: FormData) {
+  const { supabase, user } = await getCtx();
+  if (!user) redirect("/login");
+  const id = String(formData.get("id"));
+  const ativo = String(formData.get("ativo")) === "true";
+  const { error } = await supabase.from("clientes").update({ ativo: !ativo }).eq("id", id);
+  if (error) fail("/clientes", errMsg(error));
+  await audit(supabase, user.id, "status", "clientes", `Cliente #${id} ${!ativo ? "ativado" : "desativado"}`);
+  revalidatePath("/clientes");
+  ok("/clientes", !ativo ? "Cliente ativado." : "Cliente desativado.");
+}
+
+// ================= TIPOS & ACOMODAÇÕES =================
+export async function saveTipoAcomodacao(formData: FormData) {
+  const { supabase, user } = await getCtx();
+  if (!user) redirect("/login");
+  const id = String(formData.get("id") || "");
+  const nome = String(formData.get("nome") || "").trim();
+  const descricao = String(formData.get("descricao") || "").trim() || null;
+  if (!nome) fail("/acomodacoes", "Nome do tipo é obrigatório.");
+  const { error } = id
+    ? await supabase.from("tipos_acomodacao").update({ nome, descricao }).eq("id", id)
+    : await supabase.from("tipos_acomodacao").insert({ nome, descricao });
+  if (error) fail("/acomodacoes", errMsg(error));
+  await audit(supabase, user.id, id ? "edição" : "cadastro", "tipos_acomodacao", `Tipo: ${nome}`);
+  revalidatePath("/acomodacoes");
+  ok("/acomodacoes", "Tipo salvo.");
+}
+
+export async function toggleTipoAcomodacao(formData: FormData) {
+  const { supabase, user } = await getCtx();
+  if (!user) redirect("/login");
+  const id = String(formData.get("id"));
+  const ativo = String(formData.get("ativo")) === "true";
+  const { error } = await supabase.from("tipos_acomodacao").update({ ativo: !ativo }).eq("id", id);
+  if (error) fail("/acomodacoes", errMsg(error));
+  await audit(supabase, user.id, "status", "tipos_acomodacao", `Tipo #${id} ${!ativo ? "ativado" : "desativado"}`);
+  revalidatePath("/acomodacoes");
+  ok("/acomodacoes", "Tipo atualizado.");
+}
+
+export async function saveAcomodacao(formData: FormData) {
+  const { supabase, user } = await getCtx();
+  if (!user) redirect("/login");
+  const id = String(formData.get("id") || "");
+  const payload = {
+    tipo_id: formData.get("tipo_id") ? Number(formData.get("tipo_id")) : null,
+    nome: String(formData.get("nome") || "").trim(),
+    numero: formData.get("numero") ? Number(formData.get("numero")) : null,
+    valor_diaria: parseMoeda(formData.get("valor_diaria")),
+    capacidade: clampInt(formData.get("capacidade"), 2),
+    descricao: String(formData.get("descricao") || "").trim() || null,
+    cor: String(formData.get("cor") || "#1F4639"),
+  };
+  if (!payload.nome) fail("/acomodacoes", "Nome da acomodação é obrigatório.");
+  const { error } = id
+    ? await supabase.from("acomodacoes").update(payload).eq("id", id)
+    : await supabase.from("acomodacoes").insert(payload);
+  if (error) fail("/acomodacoes", errMsg(error));
+  await audit(supabase, user.id, id ? "edição" : "cadastro", "acomodacoes", `Acomodação: ${payload.nome}`);
+  revalidatePath("/acomodacoes");
+  ok("/acomodacoes", "Acomodação salva.");
+}
+
+export async function toggleAcomodacao(formData: FormData) {
+  const { supabase, user } = await getCtx();
+  if (!user) redirect("/login");
+  const id = String(formData.get("id"));
+  const ativo = String(formData.get("ativo")) === "true";
+  const { error } = await supabase.from("acomodacoes").update({ ativo: !ativo }).eq("id", id);
+  if (error) fail("/acomodacoes", errMsg(error));
+  await audit(supabase, user.id, "status", "acomodacoes", `Acomodação #${id} ${!ativo ? "ativada" : "desativada"}`);
+  revalidatePath("/acomodacoes");
+  ok("/acomodacoes", "Acomodação atualizada.");
+}
+
+// ================= RESERVAS =================
+export async function saveReserva(formData: FormData) {
+  const { supabase, user } = await getCtx();
+  if (!user) redirect("/login");
+  const acomodacao_id = Number(formData.get("acomodacao_id"));
+  const cliente_id = formData.get("cliente_id") ? Number(formData.get("cliente_id")) : null;
+  const checkin = String(formData.get("checkin") || "");
+  const checkout = String(formData.get("checkout") || "");
+  const forma_pagamento_id = formData.get("forma_pagamento_id") ? Number(formData.get("forma_pagamento_id")) : null;
+  const observacoes = String(formData.get("observacoes") || "").trim() || null;
+  const valor_pago = parseMoeda(formData.get("valor_pago"));
+
+  if (!acomodacao_id || !checkin || !checkout) fail("/reservas/nova", "Acomodação, check-in e check-out são obrigatórios.");
+  const diarias = diffDias(checkin, checkout);
+  if (diarias <= 0) fail("/reservas/nova", "Check-out deve ser posterior ao check-in.");
+
+  const { data: ac } = await supabase.from("acomodacoes").select("nome, valor_diaria").eq("id", acomodacao_id).maybeSingle();
+  if (!ac) fail("/reservas/nova", "Acomodação não encontrada.");
+  const valor_total = Number((diarias * Number(ac.valor_diaria)).toFixed(2));
+
+  const { error } = await supabase.from("reservas").insert({
+    acomodacao_id, cliente_id, checkin, checkout, diarias,
+    valor_total, valor_pago, forma_pagamento_id, observacoes,
+    status: "reservada", created_by: user.id,
+  });
+  if (error) fail("/reservas/nova", errMsg(error));
+  await audit(supabase, user.id, "cadastro", "reservas", `Reserva em ${ac.nome}: ${checkin} → ${checkout} (${diarias} diária(s))`);
+  revalidatePath("/reservas");
+  revalidatePath("/");
+  ok("/reservas", "Reserva criada com sucesso.");
+}
+
+export async function setReservaStatus(formData: FormData) {
+  const { supabase, user } = await getCtx();
+  if (!user) redirect("/login");
+  const id = Number(formData.get("id"));
+  const status = String(formData.get("status"));
+  if (!["checkin", "checkout", "cancelada"].includes(status)) fail("/reservas", "Status inválido.");
+
+  const { data: atual } = await supabase.from("reservas").select("status, acomodacao_id, checkin, checkout").eq("id", id).maybeSingle();
+  if (!atual) fail("/reservas", "Reserva não encontrada.");
+  const permitidas: Record<string, string[]> = {
+    reservada: ["checkin", "cancelada"],
+    checkin: ["checkout", "cancelada"],
+  };
+  if (!(permitidas[atual.status] || []).includes(status)) {
+    fail("/reservas", `Transição não permitida a partir de "${atual.status}".`);
+  }
+
+  const { error } = await supabase.from("reservas").update({ status }).eq("id", id);
+  if (error) fail("/reservas", errMsg(error));
+  const rotulo: Record<string, string> = { checkin: "Check-in realizado", checkout: "Check-out realizado", cancelada: "Reserva cancelada" };
+  await audit(supabase, user.id, "status", "reservas", `Reserva #${id}: ${rotulo[status]}`);
+  revalidatePath("/reservas");
+  revalidatePath("/");
+  ok("/reservas", `${rotulo[status]}.`);
+}
+
+// ================= FRIGOBAR & CONSUMO =================
+export async function saveItemFrigobar(formData: FormData) {
+  const { supabase, user } = await getCtx();
+  if (!user) redirect("/login");
+  const id = String(formData.get("id") || "");
+  const payload = {
+    nome: String(formData.get("nome") || "").trim(),
+    valor: parseMoeda(formData.get("valor")),
+  };
+  if (!payload.nome) fail("/frigobar", "Nome do item é obrigatório.");
+  const { error } = id
+    ? await supabase.from("itens_frigobar").update(payload).eq("id", id)
+    : await supabase.from("itens_frigobar").insert(payload);
+  if (error) fail("/frigobar", errMsg(error));
+  await audit(supabase, user.id, id ? "edição" : "cadastro", "itens_frigobar", `Item: ${payload.nome}`);
+  revalidatePath("/frigobar");
+  ok("/frigobar", "Item salvo.");
+}
+
+export async function toggleItemFrigobar(formData: FormData) {
+  const { supabase, user } = await getCtx();
+  if (!user) redirect("/login");
+  const id = String(formData.get("id"));
+  const ativo = String(formData.get("ativo")) === "true";
+  await supabase.from("itens_frigobar").update({ ativo: !ativo }).eq("id", id);
+  await audit(supabase, user.id, "status", "itens_frigobar", `Item #${id} ${!ativo ? "ativado" : "desativado"}`);
+  revalidatePath("/frigobar");
+  ok("/frigobar", "Item atualizado.");
+}
+
+export async function addConsumoItem(formData: FormData) {
+  const { supabase, user } = await getCtx();
+  if (!user) redirect("/login");
+  const reserva_id = Number(formData.get("reserva_id"));
+  const item_id = Number(formData.get("item_id"));
+  const quantidade = clampInt(formData.get("quantidade"), 1);
+  if (!reserva_id || !item_id) fail("/frigobar", "Reserva e item são obrigatórios.");
+  const { data: item } = await supabase.from("itens_frigobar").select("nome, valor").eq("id", item_id).maybeSingle();
+  if (!item) fail("/frigobar", "Item não encontrado.");
+  const { error } = await supabase.from("consumo").insert({
+    reserva_id, descricao: item.nome, quantidade, valor_unitario: item.valor,
+  });
+  if (error) fail("/frigobar", errMsg(error));
+  await audit(supabase, user.id, "cadastro", "consumo", `+${quantidade}x ${item.nome} na reserva #${reserva_id}`);
+  revalidatePath("/frigobar");
+  ok("/frigobar", "Consumo lançado.");
+}
+
+export async function addConsumoLivre(formData: FormData) {
+  const { supabase, user } = await getCtx();
+  if (!user) redirect("/login");
+  const reserva_id = Number(formData.get("reserva_id"));
+  const descricao = String(formData.get("descricao") || "").trim();
+  const quantidade = clampInt(formData.get("quantidade"), 1);
+  const valor_unitario = parseMoeda(formData.get("valor_unitario"));
+  if (!reserva_id || !descricao) fail("/frigobar", "Reserva e descrição são obrigatórios.");
+  const { error } = await supabase.from("consumo").insert({ reserva_id, descricao, quantidade, valor_unitario });
+  if (error) fail("/frigobar", errMsg(error));
+  await audit(supabase, user.id, "cadastro", "consumo", `${quantidade}x ${descricao} na reserva #${reserva_id}`);
+  revalidatePath("/frigobar");
+  ok("/frigobar", "Consumo adicional lançado.");
+}
+
+export async function deleteConsumo(formData: FormData) {
+  const { supabase, user } = await getCtx();
+  if (!user) redirect("/login");
+  const id = Number(formData.get("id"));
+  const { error } = await supabase.from("consumo").delete().eq("id", id);
+  if (error) fail("/frigobar", errMsg(error));
+  await audit(supabase, user.id, "exclusão", "consumo", `Consumo #${id} removido`);
+  revalidatePath("/frigobar");
+  ok("/frigobar", "Consumo removido.");
+}
+
+// ================= ESTOQUE =================
+export async function saveCategoriaEstoque(formData: FormData) {
+  const { supabase, user } = await getCtx();
+  if (!user) redirect("/login");
+  const id = String(formData.get("id") || "");
+  const nome = String(formData.get("nome") || "").trim();
+  if (!nome) fail("/estoque", "Nome da categoria é obrigatório.");
+  const { error } = id
+    ? await supabase.from("categorias_estoque").update({ nome }).eq("id", id)
+    : await supabase.from("categorias_estoque").insert({ nome });
+  if (error) fail("/estoque", errMsg(error));
+  await audit(supabase, user.id, id ? "edição" : "cadastro", "categorias_estoque", `Categoria: ${nome}`);
+  revalidatePath("/estoque");
+  ok("/estoque", "Categoria salva.");
+}
+
+export async function saveItemEstoque(formData: FormData) {
+  const { supabase, user } = await getCtx();
+  if (!user) redirect("/login");
+  const id = String(formData.get("id") || "");
+  const base = {
+    categoria_id: formData.get("categoria_id") ? Number(formData.get("categoria_id")) : null,
+    nome: String(formData.get("nome") || "").trim(),
+    unidade: String(formData.get("unidade") || "un").trim() || "un",
+    minimo: parseNum(formData.get("minimo")),
+  };
+  if (!base.nome) fail("/estoque", "Nome do item é obrigatório.");
+  const { error } = id
+    ? await supabase.from("itens_estoque").update(base).eq("id", id)
+    : await supabase.from("itens_estoque").insert({ ...base, quantidade: parseNum(formData.get("quantidade")) });
+  if (error) fail("/estoque", errMsg(error));
+  await audit(supabase, user.id, id ? "edição" : "cadastro", "itens_estoque", `Item: ${base.nome}`);
+  revalidatePath("/estoque");
+  ok("/estoque", "Item salvo.");
+}
+
+export async function toggleItemEstoque(formData: FormData) {
+  const { supabase, user } = await getCtx();
+  if (!user) redirect("/login");
+  const id = String(formData.get("id"));
+  const ativo = String(formData.get("ativo")) === "true";
+  await supabase.from("itens_estoque").update({ ativo: !ativo }).eq("id", id);
+  await audit(supabase, user.id, "status", "itens_estoque", `Item #${id} ${!ativo ? "ativado" : "desativado"}`);
+  revalidatePath("/estoque");
+  ok("/estoque", "Item atualizado.");
+}
+
+export async function movimentarEstoque(formData: FormData) {
+  const { supabase, user } = await getCtx();
+  if (!user) redirect("/login");
+  const item_id = Number(formData.get("item_id"));
+  const tipo = String(formData.get("tipo"));
+  const quantidade = parseNum(formData.get("quantidade"));
+  const motivo = String(formData.get("motivo") || "").trim() || null;
+  if (!item_id || !["entrada", "saida"].includes(tipo) || quantidade <= 0) {
+    fail("/estoque", "Informe item, tipo e quantidade maior que zero.");
+  }
+  const { data: item } = await supabase.from("itens_estoque").select("nome, quantidade").eq("id", item_id).maybeSingle();
+  if (!item) fail("/estoque", "Item não encontrado.");
+  const novo = Number(item.quantidade) + (tipo === "entrada" ? quantidade : -quantidade);
+  if (novo < 0) fail("/estoque", `Estoque insuficiente de ${item.nome} (atual: ${item.quantidade}).`);
+  const { error: e1 } = await supabase.from("itens_estoque").update({ quantidade: novo }).eq("id", item_id);
+  if (e1) fail("/estoque", errMsg(e1));
+  await supabase.from("movimentacoes_estoque").insert({ item_id, tipo, quantidade, motivo, created_by: user.id });
+  await audit(supabase, user.id, tipo, "movimentacoes_estoque", `${tipo === "entrada" ? "Entrada" : "Saída"} de ${quantidade} em ${item.nome}`);
+  revalidatePath("/estoque");
+  ok("/estoque", "Movimentação registrada.");
+}
+
+// ================= ESTACIONAMENTO =================
+export async function saveVaga(formData: FormData) {
+  const { supabase, user } = await getCtx();
+  if (!user) redirect("/login");
+  const id = String(formData.get("id") || "");
+  const codigo = String(formData.get("codigo") || "").trim();
+  if (!codigo) fail("/estacionamento", "Código da vaga é obrigatório.");
+  const { error } = id
+    ? await supabase.from("estacionamento").update({ codigo }).eq("id", id)
+    : await supabase.from("estacionamento").insert({ codigo });
+  if (error) fail("/estacionamento", errMsg(error));
+  await audit(supabase, user.id, id ? "edição" : "cadastro", "estacionamento", `Vaga: ${codigo}`);
+  revalidatePath("/estacionamento");
+  ok("/estacionamento", "Vaga salva.");
+}
+
+export async function toggleVaga(formData: FormData) {
+  const { supabase, user } = await getCtx();
+  if (!user) redirect("/login");
+  const id = String(formData.get("id"));
+  const ativo = String(formData.get("ativo")) === "true";
+  await supabase.from("estacionamento").update({ ativo: !ativo }).eq("id", id);
+  await audit(supabase, user.id, "status", "estacionamento", `Vaga #${id} ${!ativo ? "ativada" : "desativada"}`);
+  revalidatePath("/estacionamento");
+  ok("/estacionamento", "Vaga atualizada.");
+}
+
+export async function vincularVaga(formData: FormData) {
+  const { supabase, user } = await getCtx();
+  if (!user) redirect("/login");
+  const id = Number(formData.get("id"));
+  const acomodacao_id = formData.get("acomodacao_id") ? Number(formData.get("acomodacao_id")) : null;
+  const { error } = await supabase.from("estacionamento").update({ acomodacao_id }).eq("id", id);
+  if (error) fail("/estacionamento", errMsg(error));
+  await audit(supabase, user.id, "vínculo", "estacionamento", `Vaga #${id} → acomodação ${acomodacao_id ?? "nenhuma"}`);
+  revalidatePath("/estacionamento");
+  ok("/estacionamento", "Vínculo atualizado.");
+}
+
+// ================= CONFIGURAÇÕES / ESTABELECIMENTO =================
+export async function saveEstabelecimento(formData: FormData) {
+  const { supabase, user } = await requireAdmin();
+  const payload = {
+    razao_social: String(formData.get("razao_social") || "").trim(),
+    cnpj: String(formData.get("cnpj") || "").trim() || null,
+    website: String(formData.get("website") || "").trim() || null,
+    email: String(formData.get("email") || "").trim() || null,
+    telefone: String(formData.get("telefone") || "").trim() || null,
+    celular: String(formData.get("celular") || "").trim() || null,
+    updated_at: new Date().toISOString(),
+  };
+  if (!payload.razao_social) fail("/configuracoes", "Razão social é obrigatória.");
+  const { data: rows } = await supabase.from("estabelecimento").select("id").limit(1);
+  const id = rows?.[0]?.id;
+  const { error } = id
+    ? await supabase.from("estabelecimento").update(payload).eq("id", id)
+    : await supabase.from("estabelecimento").insert(payload);
+  if (error) fail("/configuracoes", errMsg(error));
+  await audit(supabase, user.id, "edição", "estabelecimento", `Dados atualizados: ${payload.razao_social}`);
+  revalidatePath("/configuracoes");
+  ok("/configuracoes", "Dados do estabelecimento salvos.");
+}
+
+export async function saveLogo(formData: FormData) {
+  const { supabase, user } = await requireAdmin();
+  const file = formData.get("logo") as File | null;
+  if (!file || file.size === 0) fail("/configuracoes", "Selecione uma imagem (PNG ou JPG, até 2 MB).");
+  if (file.size > 2 * 1024 * 1024) fail("/configuracoes", "Arquivo maior que 2 MB.");
+  const ext = (file.name.split(".").pop() || "png").toLowerCase();
+  if (!["png", "jpg", "jpeg", "webp", "svg"].includes(ext)) fail("/configuracoes", "Formato inválido. Use PNG, JPG, WEBP ou SVG.");
+
+  const path = `logo-${Date.now()}.${ext}`;
+  const buffer = Buffer.from(await file.arrayBuffer());
+  const { error: upErr } = await supabase.storage.from("logos").upload(path, buffer, {
+    contentType: file.type || `image/${ext}`,
+    upsert: false,
+  });
+  if (upErr) fail("/configuracoes", `Falha no upload: ${errMsg(upErr)}`);
+  const { data: pub } = supabase.storage.from("logos").getPublicUrl(path);
+  const { data: rows } = await supabase.from("estabelecimento").select("id").limit(1);
+  const id = rows?.[0]?.id;
+  if (id) await supabase.from("estabelecimento").update({ logo_url: pub.publicUrl }).eq("id", id);
+  await audit(supabase, user.id, "edição", "estabelecimento", "Logo atualizada");
+  revalidatePath("/configuracoes");
+  ok("/configuracoes", "Logo atualizada.");
+}
+
+// ================= ADMINISTRAÇÃO (funcionários) =================
+export async function saveFuncionario(formData: FormData) {
+  const { supabase, user } = await requireAdmin();
+  const nome = String(formData.get("nome") || "").trim();
+  const email = String(formData.get("email") || "").trim().toLowerCase();
+  const password = String(formData.get("password") || "");
+  const nivel = Number(formData.get("nivel") || 2) === 1 ? 1 : 2;
+  if (!nome || !email || password.length < 8) {
+    fail("/admin", "Nome, e-mail e senha (mín. 8 caracteres) são obrigatórios.");
+  }
+  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!serviceKey) fail("/admin", "SUPABASE_SERVICE_ROLE_KEY não configurada no servidor.");
+
+  const admin = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, serviceKey, {
+    auth: { autoRefreshToken: false, persistSession: false },
+  });
+  const { data: created, error: createErr } = await admin.auth.admin.createUser({
+    email, password, email_confirm: true, user_metadata: { nome },
+  });
+  if (createErr || !created.user) fail("/admin", `Erro ao criar usuário: ${errMsg(createErr ?? "desconhecido")}`);
+
+  const { error: perfErr } = await supabase
+    .from("perfis")
+    .insert({ id: created.user!.id, nome, email, nivel, ativo: true });
+  if (perfErr) {
+    await admin.auth.admin.deleteUser(created.user!.id); // rollback
+    fail("/admin", `Erro ao criar perfil: ${errMsg(perfErr)}`);
+  }
+  await audit(supabase, user.id, "cadastro", "perfis", `Funcionário criado: ${nome} (${email})`);
+  revalidatePath("/admin");
+  ok("/admin", "Funcionário cadastrado.");
+}
+
+export async function toggleFuncionario(formData: FormData) {
+  const { supabase, user } = await requireAdmin();
+  const id = String(formData.get("id"));
+  const ativo = String(formData.get("ativo")) === "true";
+  if (id === user.id) fail("/admin", "Você não pode desativar a si mesmo.");
+  const { error } = await supabase.from("perfis").update({ ativo: !ativo }).eq("id", id);
+  if (error) fail("/admin", errMsg(error));
+  await audit(supabase, user.id, "status", "perfis", `Funcionário #${id} ${!ativo ? "ativado" : "desativado"}`);
+  revalidatePath("/admin");
+  ok("/admin", "Funcionário atualizado.");
+}

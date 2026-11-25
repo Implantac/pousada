@@ -1,0 +1,73 @@
+import Link from "next/link";
+import { supabaseServer } from "@/lib/supabase/server";
+import { PageHeader, Banner, Field } from "@/components/ui";
+import SubmitButton from "@/components/SubmitButton";
+import { saveReserva } from "../../actions";
+
+import { ArrowLeft } from "lucide-react";
+import { hojeISO } from "@/lib/utils";
+
+export const dynamic = "force-dynamic";
+
+export default async function NovaReservaPage({ searchParams }: { searchParams: { ok?: string; erro?: string } }) {
+  const supabase = supabaseServer();
+  const [{ data: acomodacoes }, { data: clientes }, { data: formas }] = await Promise.all([
+    supabase.from("acomodacoes").select("id, nome, valor_diaria, capacidade").eq("ativo", true).order("numero"),
+    supabase.from("clientes").select("id, nome, cpf").eq("ativo", true).order("nome").limit(500),
+    supabase.from("formas_pagamento").select("id, nome").eq("ativo", true).order("id"),
+  ]);
+
+  return (
+    <>
+      <PageHeader
+        title="Nova reserva"
+        subtitle="Diárias e valor total são calculados automaticamente"
+        actions={<Link href="/reservas" className="btn-ghost"><ArrowLeft size={16} /> Voltar</Link>}
+      />
+      <Banner searchParams={searchParams} />
+
+      <form action={saveReserva} className="card max-w-3xl space-y-4 p-6">
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label="Acomodação *">
+            <select name="acomodacao_id" required className="input" defaultValue="">
+              <option value="" disabled>Selecione…</option>
+              {(acomodacoes || []).map((a: any) => (
+                <option key={a.id} value={a.id}>{a.nome} — {Number(a.valor_diaria).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}/diária</option>
+              ))}
+            </select>
+          </Field>
+          <Field label="Hóspede">
+            <select name="cliente_id" className="input" defaultValue="">
+              <option value="">Cliente avulso / não cadastrado</option>
+              {(clientes || []).map((c: any) => (
+                <option key={c.id} value={c.id}>{c.nome}{c.cpf ? ` — ${c.cpf}` : ""}</option>
+              ))}
+            </select>
+          </Field>
+          <Field label="Check-in *">
+            <input type="date" name="checkin" required defaultValue={hojeISO()} className="input" />
+          </Field>
+          <Field label="Check-out *">
+            <input type="date" name="checkout" required className="input" />
+          </Field>
+          <Field label="Forma de pagamento">
+            <select name="forma_pagamento_id" className="input" defaultValue="">
+              <option value="">A definir no check-out</option>
+              {(formas || []).map((f: any) => <option key={f.id} value={f.id}>{f.nome}</option>)}
+            </select>
+          </Field>
+          <Field label="Valor pago agora (R$)">
+            <input name="valor_pago" inputMode="decimal" placeholder="0,00" className="input" />
+          </Field>
+        </div>
+        <Field label="Observações">
+          <textarea name="observacoes" rows={3} className="input" placeholder="Preferências do hóspede, chegada tardia…" />
+        </Field>
+        <div className="flex items-center justify-between gap-3 border-t border-pine-100 pt-4">
+          <p className="text-xs text-pine-600/70">O total é calculado por <strong>diárias × valor da acomodação</strong> no momento do salvamento.</p>
+          <SubmitButton label="Criar reserva" className="btn-brass" />
+        </div>
+      </form>
+    </>
+  );
+}
