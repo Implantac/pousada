@@ -52,7 +52,7 @@ export default function Sidebar({ userName, nivel }: { userName: string; nivel: 
               key={item.href}
               href={item.href}
               title={item.label}
-              className={`group flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition ${
+              className={`group relative flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition ${
                 active
                   ? "bg-pine-800 text-brass-300 shadow-[inset_0_1px_0_rgba(255,255,255,.06)]"
                   : "text-cream/60 hover:bg-pine-900 hover:text-cream"
@@ -60,6 +60,7 @@ export default function Sidebar({ userName, nivel }: { userName: string; nivel: 
             >
               <Icon size={19} strokeWidth={1.8} className={active ? "text-brass-400" : "text-cream/50 group-hover:text-brass-300"} />
               <span className="hidden lg:inline">{item.label}</span>
+              {active && <span className="absolute left-0 top-1/2 hidden h-6 w-[3px] -translate-y-1/2 rounded-r-full bg-brass-400 lg:block" />}
               {active && <span className="ml-auto hidden h-1.5 w-1.5 rounded-full bg-brass-400 lg:block" />}
             </Link>
           );

@@ -12,6 +12,12 @@ export function ReceitaDiariaChart({ data }: { data: { dia: string; total: numbe
     <div className="h-56 w-full">
       <ResponsiveContainer width="100%" height="100%">
         <BarChart data={data} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
+          <defs>
+            <linearGradient id="receitaGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="#2A5A4A" />
+              <stop offset="100%" stopColor="#16342B" />
+            </linearGradient>
+          </defs>
           <CartesianGrid strokeDasharray="3 3" stroke="#e7ece8" vertical={false} />
           <XAxis dataKey="dia" tick={{ fontSize: 11, fill: "#2A5A4A" }} tickLine={false} axisLine={false} />
           <YAxis tick={{ fontSize: 11, fill: "#2A5A4A" }} tickLine={false} axisLine={false} width={44} />
@@ -20,7 +26,7 @@ export function ReceitaDiariaChart({ data }: { data: { dia: string; total: numbe
             contentStyle={{ borderRadius: 12, border: "1px solid #e7ece8", fontSize: 12 }}
             formatter={(v: number) => [v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" }), "Receita"]}
           />
-          <Bar dataKey="total" fill="#1F4639" radius={[6, 6, 0, 0]} />
+          <Bar dataKey="total" fill="url(#receitaGrad)" radius={[6, 6, 0, 0]} />
         </BarChart>
       </ResponsiveContainer>
     </div>

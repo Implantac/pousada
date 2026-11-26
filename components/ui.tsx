@@ -1,4 +1,4 @@
-import { CheckCircle2, AlertCircle } from "lucide-react";
+import { CheckCircle2, AlertCircle, Inbox } from "lucide-react";
 
 export function PageHeader({ title, subtitle, actions }: { title: string; subtitle?: string; actions?: React.ReactNode }) {
   return (
@@ -42,9 +42,12 @@ export function StatCard({ label, value, hint, icon }: { label: string; value: R
   );
 }
 
-export function EmptyState({ title, hint }: { title: string; hint?: string }) {
+export function EmptyState({ title, hint, icon }: { title: string; hint?: string; icon?: React.ReactNode }) {
   return (
-    <div className="rounded-xl border border-dashed border-pine-100 py-10 text-center">
+    <div className="rounded-xl border border-dashed border-pine-100 px-6 py-10 text-center">
+      <div className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-xl bg-brass-400/15 text-brass-500">
+        {icon ?? <Inbox size={20} />}
+      </div>
       <p className="font-medium text-pine-800">{title}</p>
       {hint && <p className="mt-1 text-sm text-pine-600/70">{hint}</p>}
     </div>

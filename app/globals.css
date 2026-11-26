@@ -12,14 +12,33 @@ body {
 }
 
 body {
-  background: #faf8f3;
+  background-color: #faf8f3;
+  background-image:
+    radial-gradient(1100px 520px at 85% -10%, rgba(212, 175, 55, 0.09), transparent 60%),
+    radial-gradient(900px 480px at -12% 25%, rgba(31, 70, 57, 0.07), transparent 55%);
+  background-attachment: fixed;
   color: #12352b;
   -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+::selection {
+  background: rgba(212, 175, 55, 0.4);
+  color: #10261f;
+}
+
+:focus-visible {
+  outline: 2px solid #d4af37;
+  outline-offset: 2px;
+  border-radius: 6px;
 }
 
 @layer components {
   .card {
-    @apply rounded-2xl border border-pine-100 bg-white shadow-card;
+    @apply rounded-2xl border border-pine-100 bg-white shadow-card transition duration-200;
+  }
+  .card-hover {
+    @apply card hover:-translate-y-0.5 hover:shadow-[0_2px_4px_rgba(11,31,26,.07),0_16px_36px_-16px_rgba(11,31,26,.35)];
   }
   .input {
     @apply w-full rounded-xl border border-pine-100 bg-white px-3 py-2 text-sm outline-none transition placeholder:text-pine-600/40 focus:border-brass-400 focus:ring-2 focus:ring-brass-400/30;
@@ -31,13 +50,13 @@ body {
     @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition active:scale-[.98];
   }
   .btn-primary {
-    @apply btn bg-pine-800 text-cream hover:bg-pine-700;
+    @apply btn bg-pine-800 text-cream shadow-sm hover:bg-pine-700;
   }
   .btn-brass {
-    @apply btn bg-brass-400 text-pine-950 hover:bg-brass-300;
+    @apply btn bg-brass-400 font-bold text-pine-950 shadow-sm hover:bg-brass-300 hover:shadow;
   }
   .btn-ghost {
-    @apply btn border border-pine-100 text-pine-800 hover:bg-pine-100/60;
+    @apply btn border border-pine-100 bg-white text-pine-800 hover:border-pine-600/30 hover:bg-pine-100/60;
   }
   .btn-danger {
     @apply btn border border-red-200 text-red-700 hover:bg-red-50;
@@ -53,11 +72,45 @@ body {
   }
 }
 
+@keyframes shimmer {
+  from {
+    background-position: -200% 0;
+  }
+  to {
+    background-position: 200% 0;
+  }
+}
+
+.shimmer {
+  background: linear-gradient(110deg, #edf1ed 8%, #f8faf8 30%, #edf1ed 55%);
+  background-size: 200% 100%;
+  animation: shimmer 1.5s infinite linear;
+}
+
 ::-webkit-scrollbar {
   width: 10px;
   height: 10px;
 }
+::-webkit-scrollbar-track {
+  background: transparent;
+}
 ::-webkit-scrollbar-thumb {
-  background: #cbd8cf;
+  background: #c9d6cd;
   border-radius: 8px;
+  border: 2px solid #faf8f3;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #a9bcae;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .shimmer {
+    animation: none;
+  }
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
 }
