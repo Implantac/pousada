@@ -7,6 +7,11 @@ export async function middleware(request: NextRequest) {
   const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
   if (!url || !key) return response; // sem env configurada: deixa a UI reagir
 
+  const path = request.nextUrl.pathname;
+
+  // Health check público para monitoramento/deploy — não expõe dados sensíveis
+  if (path === "/api/health") return response;
+
   const supabase = createServerClient(url, key, {
     cookies: {
       getAll() {
@@ -26,9 +31,7 @@ export async function middleware(request: NextRequest) {
     data: { user },
   } = await supabase.auth.getUser();
 
-  const path = request.nextUrl.pathname;
   const isLogin = path.startsWith("/login");
-
   if (!user && !isLogin) {
     const redirect = NextResponse.redirect(new URL("/login", request.url));
     redirect.headers.set("X-Robots-Tag", "noindex");
