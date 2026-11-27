@@ -190,6 +190,33 @@ export async function GET(request: NextRequest) {
     });
   }
 
+  // Modo logs: CSV da trilha de auditoria (apenas administradores) — respeita os filtros q/acao da tela
+  if (p.get("tipo") === "logs") {
+    const { data: me } = await supabase.from("perfis").select("nivel").eq("id", user.id).maybeSingle();
+    if (me?.nivel !== 1) return new NextResponse("Apenas administradores.", { status: 403 });
+    const acao = (p.get("acao") || "").trim().slice(0, 40);
+    const q = (p.get("q") || "").trim().replace(/[%,()]/g, " ").slice(0, 80);
+    let query = supabase.from("logs").select("id, created_at, acao, tabela, descricao").order("created_at", { ascending: false }).limit(5000);
+    if (acao) query = query.eq("acao", acao);
+    if (q) query = query.or(`descricao.ilike.%${q}%,tabela.ilike.%${q}%`);
+    const { data } = await query;
+    const esc = (v: unknown) => {
+      const s = String(v ?? "").replace(/"/g, '""');
+      return /[;"\n]/.test(s) ? `"${s}"` : s;
+    };
+    const lines = ["ID;Quando;Ação;Tabela;Descrição"];
+    for (const l of (data || []) as any[]) {
+      lines.push([l.id, new Date(l.created_at).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" }), esc(l.acao), esc(l.tabela), esc(l.descricao)].join(";"));
+    }
+    const csv = "\ufeff" + lines.join("\r\n");
+    return new NextResponse(csv, {
+      headers: {
+        "Content-Type": "text/csv; charset=utf-8",
+        "Content-Disposition": 'attachment; filename="auditoria-logs.csv"',
+      },
+    });
+  }
+
   const de = /^\d{4}-\d{2}-\d{2}$/.test(p.get("de") || "") ? p.get("de")! : "1970-01-01";
   const ate = /^\d{4}-\d{2}-\d{2}$/.test(p.get("ate") || "") ? p.get("ate")! : "2999-12-31";
   const status = p.get("status") || "";

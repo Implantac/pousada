@@ -1,7 +1,9 @@
 import { supabaseServer } from "@/lib/supabase/server";
-import { PageHeader, Banner, EmptyState, AtivoBadge, Field } from "@/components/ui";
+import { PageHeader, Banner, EmptyState, AtivoBadge } from "@/components/ui";
 import SubmitButton from "@/components/SubmitButton";
-import { saveCategoriaEstoque, saveItemEstoque, toggleItemEstoque, movimentarEstoque } from "../actions";
+import EstoqueItemForm from "@/components/EstoqueItemForm";
+import MovimentoEstoqueForm from "@/components/MovimentoEstoqueForm";
+import { saveCategoriaEstoque, toggleItemEstoque } from "../actions";
 import { Boxes, ArrowDownToLine, ArrowUpFromLine, AlertTriangle } from "lucide-react";
 
 export const dynamic = "force-dynamic";
@@ -39,27 +41,7 @@ export default async function EstoquePage({ searchParams }: { searchParams: { ok
             <summary className="flex cursor-pointer list-none items-center gap-2 font-display text-lg font-semibold text-pine-950">
               <Boxes size={18} className="text-brass-500" /> {editando ? `Editar — ${e.nome}` : "Novo item"}
             </summary>
-            <form action={saveItemEstoque} className="mt-4 space-y-3">
-              {editando && <input type="hidden" name="id" value={e.id} />}
-              <Field label="Nome *"><input name="nome" required defaultValue={e.nome ?? ""} className="input" /></Field>
-              <div className="grid grid-cols-2 gap-3">
-                <Field label="Categoria">
-                  <select name="categoria_id" defaultValue={e.categoria_id ?? ""} className="input">
-                    <option value="">—</option>
-                    {(categorias || []).map((c: any) => <option key={c.id} value={c.id}>{c.nome}</option>)}
-                  </select>
-                </Field>
-                <Field label="Unidade"><input name="unidade" defaultValue={e.unidade ?? "un"} className="input" /></Field>
-              </div>
-              <div className="grid grid-cols-2 gap-3">
-                {!editando && <Field label="Qtd. inicial"><input name="quantidade" inputMode="decimal" defaultValue="0" className="input" /></Field>}
-                <Field label="Estoque mínimo"><input name="minimo" inputMode="decimal" defaultValue={e.minimo ?? 0} className="input" /></Field>
-              </div>
-              <div className="flex gap-2">
-                <SubmitButton label={editando ? "Salvar" : "Cadastrar"} className="btn-brass" />
-                {editando && <a href="/estoque" className="btn-ghost">Cancelar</a>}
-              </div>
-            </form>
+            <EstoqueItemForm categorias={(categorias || []) as any[]} editando={editando} />
           </details>
 
           <div className="card p-5">
@@ -75,19 +57,7 @@ export default async function EstoquePage({ searchParams }: { searchParams: { ok
 
           <div className="card p-5">
             <h2 className="font-display text-base font-semibold text-pine-950">Movimentação rápida</h2>
-            <form action={movimentarEstoque} className="mt-2 grid gap-2 sm:grid-cols-[1fr_auto_90px_1fr_auto]">
-              <select name="item_id" required className="input" defaultValue="">
-                <option value="" disabled>Item…</option>
-                {ativos.map((i: any) => <option key={i.id} value={i.id}>{i.nome} ({i.quantidade} {i.unidade})</option>)}
-              </select>
-              <select name="tipo" className="input" defaultValue="entrada">
-                <option value="entrada">Entrada</option>
-                <option value="saida">Saída</option>
-              </select>
-              <input name="quantidade" required inputMode="decimal" placeholder="Qtd" className="input" />
-              <input name="motivo" placeholder="Motivo (opcional)" className="input" />
-              <SubmitButton label="Registrar" className="btn-primary" />
-            </form>
+            <MovimentoEstoqueForm itens={ativos} />
           </div>
         </div>
 
@@ -97,7 +67,7 @@ export default async function EstoquePage({ searchParams }: { searchParams: { ok
             <div className="overflow-x-auto">
               <table className="w-full min-w-[640px]">
                 <thead className="bg-pine-100/50">
-                  <tr><th className="th">Item</th><th className="th">Categoria</th><th className="th">Saldo</th><th className="th">Mínimo</th><th className="th">Status</th><th className="th text-right">Ações</th></tr>
+                  <tr><th className="th">Item</th><th className="th hidden md:table-cell">Categoria</th><th className="th">Saldo</th><th className="th hidden lg:table-cell">Mínimo</th><th className="th">Status</th><th className="th text-right">Ações</th></tr>
                 </thead>
                 <tbody className="divide-y divide-pine-100">
                   {(itens || []).map((i: any) => {
@@ -105,9 +75,9 @@ export default async function EstoquePage({ searchParams }: { searchParams: { ok
                     return (
                       <tr key={i.id} className="transition hover:bg-cream">
                         <td className="td font-medium">{i.nome}</td>
-                        <td className="td text-xs">{i.categorias_estoque?.nome ?? "—"}</td>
+                        <td className="td hidden text-xs md:table-cell">{i.categorias_estoque?.nome ?? "—"}</td>
                         <td className={`td font-semibold ${critico ? "text-red-600" : ""}`}>{i.quantidade} {i.unidade} {critico && <AlertTriangle size={12} className="inline" />}</td>
-                        <td className="td text-xs">{i.minimo} {i.unidade}</td>
+                        <td className="td hidden text-xs lg:table-cell">{i.minimo} {i.unidade}</td>
                         <td className="td"><AtivoBadge ativo={i.ativo} /></td>
                         <td className="td text-right">
                           <div className="flex justify-end gap-2">

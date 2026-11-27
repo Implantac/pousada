@@ -1,9 +1,10 @@
 import { redirect } from "next/navigation";
 import { supabaseServer } from "@/lib/supabase/server";
-import { PageHeader, Banner, Field } from "@/components/ui";
+import { PageHeader, Banner } from "@/components/ui";
 import SubmitButton from "@/components/SubmitButton";
-import { saveEstabelecimento, saveLogo } from "../actions";
-import { Building2, ImageUp } from "lucide-react";
+import { saveLogo } from "../actions";
+import EstabelecimentoForm from "@/components/EstabelecimentoForm";
+import { ImageUp } from "lucide-react";
 
 export const dynamic = "force-dynamic";
 
@@ -24,18 +25,7 @@ export default async function ConfiguracoesPage({ searchParams }: { searchParams
       <Banner searchParams={searchParams} />
 
       <div className="grid gap-5 xl:grid-cols-3">
-        <form action={saveEstabelecimento} className="card space-y-3 p-6 xl:col-span-2">
-          <h2 className="flex items-center gap-2 font-display text-lg font-semibold text-pine-950"><Building2 size={18} className="text-brass-500" /> Dados cadastrais</h2>
-          <div className="grid gap-3 sm:grid-cols-2">
-            <div className="sm:col-span-2"><Field label="Razão social *"><input name="razao_social" required defaultValue={e.razao_social ?? ""} className="input" /></Field></div>
-            <Field label="CNPJ"><input name="cnpj" defaultValue={e.cnpj ?? ""} placeholder="00.000.000/0001-00" className="input" /></Field>
-            <Field label="Website"><input name="website" defaultValue={e.website ?? ""} placeholder="https://…" className="input" /></Field>
-            <Field label="E-mail"><input type="email" name="email" defaultValue={e.email ?? ""} className="input" /></Field>
-            <Field label="Telefone"><input name="telefone" defaultValue={e.telefone ?? ""} className="input" /></Field>
-            <Field label="Celular"><input name="celular" defaultValue={e.celular ?? ""} className="input" /></Field>
-          </div>
-          <div className="border-t border-pine-100 pt-3"><SubmitButton label="Salvar dados" className="btn-brass" /></div>
-        </form>
+        <EstabelecimentoForm dados={e} />
 
         <form action={saveLogo} className="card flex flex-col items-center gap-4 p-6 text-center">
           <h2 className="flex items-center gap-2 font-display text-base font-semibold text-pine-950"><ImageUp size={18} className="text-brass-500" /> Logo do estabelecimento</h2>

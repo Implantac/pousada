@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { supabaseServer } from "@/lib/supabase/server";
 import { PageHeader, EmptyState } from "@/components/ui";
-import { ScrollText } from "lucide-react";
+import { ScrollText, Download } from "lucide-react";
 
 export const dynamic = "force-dynamic";
 
@@ -46,6 +46,7 @@ export default async function LogsPage({ searchParams }: { searchParams: { acao?
               {["cadastro", "edição", "status", "pagamento", "exclusão", "entrada", "saida", "vínculo", "estorno"].map((a) => <option key={a} value={a}>{a}</option>)}
             </select>
             <button className="btn-primary">Filtrar</button>
+            <a className="btn-ghost" href={`/api/relatorio?tipo=logs${acao ? `&acao=${encodeURIComponent(acao)}` : ""}${q ? `&q=${encodeURIComponent(q)}` : ""}`} title="Exportar os registros filtrados em CSV (Excel)"><Download size={15} /> CSV</a>
           </form>
         }
       />

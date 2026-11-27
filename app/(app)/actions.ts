@@ -24,9 +24,11 @@ async function requireAdmin() {
 
 async function audit(supabase: any, userId: string | undefined, acao: string, tabela: string, descricao: string) {
   try {
-    await supabase.from("logs").insert({ user_id: userId ?? null, acao, tabela, descricao });
-  } catch {
+    const { error } = await supabase.from("logs").insert({ user_id: userId ?? null, acao, tabela, descricao });
+    if (error) console.error("[audit] insert em logs falhou:", error);
+  } catch (e) {
     /* auditoria nunca derruba a operação principal */
+    console.error("[audit] exceção ao registrar log:", e);
   }
 }
 
@@ -370,9 +372,9 @@ export async function saveCategoriaEstoque(formData: FormData) {
   ok("/estoque", "Categoria salva.");
 }
 
-export async function saveItemEstoque(formData: FormData) {
+async function salvarItemEstoqueCore(formData: FormData): Promise<{ ok?: string; erro?: string }> {
   const { supabase, user } = await getCtx();
-  if (!user) redirect("/login");
+  if (!user) return { erro: "Sessão expirada — faça login novamente." };
   const id = String(formData.get("id") || "");
   const base = {
     categoria_id: formData.get("categoria_id") ? Number(formData.get("categoria_id")) : null,
@@ -380,14 +382,18 @@ export async function saveItemEstoque(formData: FormData) {
     unidade: String(formData.get("unidade") || "un").trim() || "un",
     minimo: parseNum(formData.get("minimo")),
   };
-  if (!base.nome) fail("/estoque", "Nome do item é obrigatório.");
+  if (!base.nome) return { erro: "Nome do item é obrigatório." };
   const { error } = id
     ? await supabase.from("itens_estoque").update(base).eq("id", id)
     : await supabase.from("itens_estoque").insert({ ...base, quantidade: parseNum(formData.get("quantidade")) });
-  if (error) fail("/estoque", errMsg(error));
+  if (error) return { erro: errMsg(error) };
   await audit(supabase, user.id, id ? "edição" : "cadastro", "itens_estoque", `Item: ${base.nome}`);
   revalidatePath("/estoque");
-  ok("/estoque", "Item salvo.");
+  return { ok: "Item salvo." };
+}
+
+export async function salvarItemEstoqueAction(_: unknown, formData: FormData): Promise<{ ok?: string; erro?: string }> {
+  return salvarItemEstoqueCore(formData);
 }
 
 export async function toggleItemEstoque(formData: FormData) {
@@ -401,26 +407,30 @@ export async function toggleItemEstoque(formData: FormData) {
   ok("/estoque", "Item atualizado.");
 }
 
-export async function movimentarEstoque(formData: FormData) {
+async function movimentarEstoqueCore(formData: FormData): Promise<{ ok?: string; erro?: string }> {
   const { supabase, user } = await getCtx();
-  if (!user) redirect("/login");
+  if (!user) return { erro: "Sessão expirada — faça login novamente." };
   const item_id = Number(formData.get("item_id"));
   const tipo = String(formData.get("tipo"));
   const quantidade = parseNum(formData.get("quantidade"));
   const motivo = String(formData.get("motivo") || "").trim() || null;
   if (!item_id || !["entrada", "saida"].includes(tipo) || quantidade <= 0) {
-    fail("/estoque", "Informe item, tipo e quantidade maior que zero.");
+    return { erro: "Informe item, tipo e quantidade maior que zero." };
   }
   const { data: item } = await supabase.from("itens_estoque").select("nome, quantidade").eq("id", item_id).maybeSingle();
-  if (!item) fail("/estoque", "Item não encontrado.");
+  if (!item) return { erro: "Item não encontrado." };
   const novo = Number(item.quantidade) + (tipo === "entrada" ? quantidade : -quantidade);
-  if (novo < 0) fail("/estoque", `Estoque insuficiente de ${item.nome} (atual: ${item.quantidade}).`);
+  if (novo < 0) return { erro: `Estoque insuficiente de ${item.nome} (atual: ${item.quantidade}).` };
   const { error: e1 } = await supabase.from("itens_estoque").update({ quantidade: novo }).eq("id", item_id);
-  if (e1) fail("/estoque", errMsg(e1));
+  if (e1) return { erro: errMsg(e1) };
   await supabase.from("movimentacoes_estoque").insert({ item_id, tipo, quantidade, motivo, created_by: user.id });
   await audit(supabase, user.id, tipo, "movimentacoes_estoque", `${tipo === "entrada" ? "Entrada" : "Saída"} de ${quantidade} em ${item.nome}`);
   revalidatePath("/estoque");
-  ok("/estoque", "Movimentação registrada.");
+  return { ok: "Movimentação registrada." };
+}
+
+export async function movimentarEstoqueAction(_: unknown, formData: FormData): Promise<{ ok?: string; erro?: string }> {
+  return movimentarEstoqueCore(formData);
 }
 
 // ================= ESTACIONAMENTO =================
@@ -463,7 +473,7 @@ export async function vincularVaga(formData: FormData) {
 }
 
 // ================= CONFIGURAÇÕES / ESTABELECIMENTO =================
-export async function saveEstabelecimento(formData: FormData) {
+async function salvarEstabelecimentoCore(formData: FormData): Promise<{ ok?: string; erro?: string }> {
   const { supabase, user } = await requireAdmin();
   const payload = {
     razao_social: String(formData.get("razao_social") || "").trim(),
@@ -474,16 +484,20 @@ export async function saveEstabelecimento(formData: FormData) {
     celular: String(formData.get("celular") || "").trim() || null,
     updated_at: new Date().toISOString(),
   };
-  if (!payload.razao_social) fail("/configuracoes", "Razão social é obrigatória.");
+  if (!payload.razao_social) return { erro: "Razão social é obrigatória." };
   const { data: rows } = await supabase.from("estabelecimento").select("id").limit(1);
   const id = rows?.[0]?.id;
   const { error } = id
     ? await supabase.from("estabelecimento").update(payload).eq("id", id)
     : await supabase.from("estabelecimento").insert(payload);
-  if (error) fail("/configuracoes", errMsg(error));
+  if (error) return { erro: errMsg(error) };
   await audit(supabase, user.id, "edição", "estabelecimento", `Dados atualizados: ${payload.razao_social}`);
   revalidatePath("/configuracoes");
-  ok("/configuracoes", "Dados do estabelecimento salvos.");
+  return { ok: "Dados do estabelecimento salvos." };
+}
+
+export async function salvarEstabelecimentoAction(_: unknown, formData: FormData): Promise<{ ok?: string; erro?: string }> {
+  return salvarEstabelecimentoCore(formData);
 }
 
 export async function saveLogo(formData: FormData) {
