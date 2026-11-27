@@ -144,9 +144,9 @@ export async function toggleAcomodacao(formData: FormData) {
 }
 
 // ================= RESERVAS =================
-export async function saveReserva(formData: FormData) {
+async function criarReservaCore(formData: FormData): Promise<{ ok?: string; erro?: string }> {
   const { supabase, user } = await getCtx();
-  if (!user) redirect("/login");
+  if (!user) return { erro: "Sessão expirada — faça login novamente." };
   const acomodacao_id = Number(formData.get("acomodacao_id"));
   const cliente_id = formData.get("cliente_id") ? Number(formData.get("cliente_id")) : null;
   const checkin = String(formData.get("checkin") || "");
@@ -159,9 +159,9 @@ export async function saveReserva(formData: FormData) {
   const canalProbe = await supabase.from("reservas").select("canal").limit(1);
   const canalDisponivel = !canalProbe.error;
 
-  if (!acomodacao_id || !checkin || !checkout) fail("/reservas/nova", "Acomodação, check-in e check-out são obrigatórios.");
+  if (!acomodacao_id || !checkin || !checkout) return { erro: "Acomodação, check-in e check-out são obrigatórios." };
   const diarias = diffDias(checkin, checkout);
-  if (diarias <= 0) fail("/reservas/nova", "Check-out deve ser posterior ao check-in.");
+  if (diarias <= 0) return { erro: "Check-out deve ser posterior ao check-in." };
 
   // Prevenção de reserva duplicada (padrão dos melhores PMS do mercado)
   const { data: conflitos } = await supabase
@@ -174,17 +174,17 @@ export async function saveReserva(formData: FormData) {
     .limit(1);
   if (conflitos && conflitos.length > 0) {
     const c: any = conflitos[0];
-    fail("/reservas/nova", `Conflito de datas: reserva #${c.id} (${c.clientes?.nome ?? "hóspede"}, ${c.checkin} → ${c.checkout}) ocupa essa acomodação no período.`);
+    return { erro: `Conflito de datas: reserva #${c.id} (${c.clientes?.nome ?? "hóspede"}, ${c.checkin} → ${c.checkout}) ocupa essa acomodação no período.` };
   }
 
   const { data: ac } = await supabase.from("acomodacoes").select("nome, valor_diaria").eq("id", acomodacao_id).maybeSingle();
-  if (!ac) fail("/reservas/nova", "Acomodação não encontrada.");
+  if (!ac) return { erro: "Acomodação não encontrada." };
   // situação operacional (migration 0002): só "disponivel" aceita reserva
   let situacaoAcomo = "disponivel";
   const sitRes = await supabase.from("acomodacoes").select("situacao").eq("id", acomodacao_id).maybeSingle();
   if (!sitRes.error && sitRes.data?.situacao) situacaoAcomo = String(sitRes.data.situacao);
   if (situacaoAcomo !== "disponivel") {
-    fail("/reservas/nova", `Acomodação em ${situacaoAcomo === "limpeza" ? "limpeza" : "manutenção"} — conclua a liberação antes de reservar.`);
+    return { erro: `Acomodação em ${situacaoAcomo === "limpeza" ? "limpeza" : "manutenção"} — conclua a liberação antes de reservar.` };
   }
   const valor_total = Number((diarias * Number(ac.valor_diaria)).toFixed(2));
 
@@ -194,11 +194,15 @@ export async function saveReserva(formData: FormData) {
     ...(canalDisponivel ? { canal } : {}),
     status: "reservada", created_by: user.id,
   });
-  if (error) fail("/reservas/nova", errMsg(error));
+  if (error) return { erro: errMsg(error) };
   await audit(supabase, user.id, "cadastro", "reservas", `Reserva em ${ac.nome}: ${checkin} → ${checkout} (${diarias} diária(s))`);
   revalidatePath("/reservas");
   revalidatePath("/");
-  ok("/reservas", "Reserva criada com sucesso.");
+  return { ok: "Reserva criada com sucesso." };
+}
+
+export async function novaReservaAction(_: unknown, formData: FormData): Promise<{ ok?: string; erro?: string }> {
+  return criarReservaCore(formData);
 }
 
 export async function setReservaStatus(formData: FormData) {
@@ -603,4 +607,23 @@ export async function registrarPagamento(formData: FormData) {
   revalidatePath("/financeiro");
   revalidatePath(`/reservas/${id}/pagamento`);
   ok(`/reservas/${id}/pagamento`, fazerCheckout ? "Pagamento registrado e check-out realizado." : "Pagamento registrado.");
+}
+
+// ================= ADMINISTRAÇÃO: REDEFINIR SENHA =================
+export async function resetFuncionarioPassword(formData: FormData) {
+  const { supabase, user } = await requireAdmin();
+  const id = String(formData.get("id") || "");
+  const password = String(formData.get("password") || "");
+  if (!id || password.length < 8) fail("/admin", "A nova senha deve ter ao menos 8 caracteres.");
+  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!serviceKey) fail("/admin", "SUPABASE_SERVICE_ROLE_KEY não configurada no servidor.");
+  const admin = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, serviceKey, {
+    auth: { autoRefreshToken: false, persistSession: false },
+  });
+  const { error } = await admin.auth.admin.updateUserById(id, { password });
+  if (error) fail("/admin", `Erro ao redefinir senha: ${errMsg(error)}`);
+  const { data: alvo } = await supabase.from("perfis").select("nome, email").eq("id", id).maybeSingle();
+  await audit(supabase, user.id, "edição", "perfis", `Senha redefinida para ${alvo?.nome ?? id}${id === user.id ? " (a própria)" : ""}`);
+  revalidatePath("/admin");
+  ok("/admin", `Senha de ${alvo?.nome ?? "funcionário"} redefinida.`);
 }

@@ -3,7 +3,8 @@ import { supabaseServer } from "@/lib/supabase/server";
 import { PageHeader, Banner, EmptyState, Field } from "@/components/ui";
 import SubmitButton from "@/components/SubmitButton";
 import { saveFuncionario, toggleFuncionario } from "../actions";
-import { ShieldCheck, UserRound } from "lucide-react";
+import { ShieldCheck, UserRound, KeyRound } from "lucide-react";
+import ResetPasswordForm from "@/components/ResetPasswordForm";
 
 export const dynamic = "force-dynamic";
 
@@ -52,6 +53,7 @@ export default async function AdminPage({ searchParams }: { searchParams: { ok?:
                 </div>
                 <span className={`badge ${f.nivel === 1 ? "bg-brass-400/20 text-brass-600" : "bg-pine-100 text-pine-800"}`}>{f.nivel === 1 ? "Admin" : "Operador"}</span>
                 <span className={`badge ${f.ativo ? "bg-emerald-100 text-emerald-800" : "bg-slate-200 text-slate-600"}`}>{f.ativo ? "Ativo" : "Inativo"}</span>
+                <ResetPasswordForm id={f.id} nome={f.nome} />
                 {f.id !== user!.id && (
                   <form action={toggleFuncionario}>
                     <input type="hidden" name="id" value={f.id} /><input type="hidden" name="ativo" value={String(f.ativo)} />

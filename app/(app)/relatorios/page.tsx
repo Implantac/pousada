@@ -86,10 +86,10 @@ export default async function RelatoriosPage({ searchParams }: { searchParams: {
   const maxFaturado = ranking.reduce((m, r) => Math.max(m, r.faturado), 0);
 
   // ---- Visão comercial avançada (tolerante à ausência da coluna canal — migration 0004)
-  let all12Res: any = await supabase.from("reservas").select("status, canal, checkin, created_at, cliente_id, valor_total, valor_pago, diarias").gte("created_at", inicio12 + "T00:00:00");
+  let all12Res: any = await supabase.from("reservas").select("status, canal, checkin, created_at, cliente_id, valor_total, valor_pago, diarias, observacoes").gte("created_at", inicio12 + "T00:00:00");
   const canalDisponivel = !all12Res.error;
   if (all12Res.error) {
-    all12Res = await supabase.from("reservas").select("status, checkin, created_at, cliente_id, valor_total, valor_pago, diarias").gte("created_at", inicio12 + "T00:00:00");
+    all12Res = await supabase.from("reservas").select("status, checkin, created_at, cliente_id, valor_total, valor_pago, diarias, observacoes").gte("created_at", inicio12 + "T00:00:00");
   }
   const all12 = (all12Res.data || []) as any[];
   const totalCriadas12 = all12.length;
@@ -133,6 +133,15 @@ export default async function RelatoriosPage({ searchParams }: { searchParams: {
     .sort((a, b) => b.faturado - a.faturado);
   const faturadoCanais = canais.reduce((s, c) => s + c.faturado, 0);
   const maxCanal = canais.reduce((m, c) => Math.max(m, c.faturado), 0);
+  // motivos de cancelamento (extraídos de observacoes — "[Cancelamento …] motivo")
+  const motivoFreq = new Map<string, number>();
+  for (const r of all12) {
+    if (r.status !== "cancelada") continue;
+    const m = String(r.observacoes ?? "").match(/\[Cancelamento[^\]]*\]\s*(.+)/i);
+    const motivo = (m?.[1]?.trim().split("\n")[0] || "sem motivo informado").toLowerCase().slice(0, 70);
+    motivoFreq.set(motivo, (motivoFreq.get(motivo) || 0) + 1);
+  }
+  const motivosCanc = [...motivoFreq.entries()].sort((a, b) => b[1] - a[1]);
 
   return (
     <>
@@ -306,6 +315,17 @@ export default async function RelatoriosPage({ searchParams }: { searchParams: {
             <p className="mt-0.5 text-[10px] text-pine-600/70">únicos fidelizados{shareRecorrentes !== null ? ` (${shareRecorrentes.toFixed(0)}%)` : ""}</p>
           </div>
         </div>
+
+        {motivosCanc.length > 0 && (
+          <div className="mt-3 rounded-xl border border-red-100 bg-red-50/50 px-4 py-3 text-xs text-red-900">
+            <p className="font-semibold">Por que cancelaram? (12 meses · {canceladas12} cancelamento(s))</p>
+            <ul className="mt-1 flex flex-wrap gap-x-4 gap-y-1">
+              {motivosCanc.slice(0, 8).map(([motivo, n]) => (
+                <li key={motivo}><span className="font-bold">{n}×</span> {motivo}</li>
+              ))}
+            </ul>
+          </div>
+        )}
 
         {/* Canais de origem */}
         <div className="mt-4">
