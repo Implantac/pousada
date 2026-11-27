@@ -3,7 +3,9 @@ import { supabaseServer } from "@/lib/supabase/server";
 import { fmtMoeda, fmtData, hojeISO } from "@/lib/utils";
 import { PageHeader, StatCard, StatusBadge, EmptyState } from "@/components/ui";
 import { ReceitaDiariaChart } from "@/components/charts";
-import { BedDouble, ArrowRightToLine, ArrowLeftToLine, DoorOpen, Percent, Plus, Banknote, Gauge, TrendingUp } from "lucide-react";
+import { setReservaStatus } from "./actions";
+import ConfirmCheckoutButton from "@/components/ConfirmCheckoutButton";
+import { BedDouble, ArrowRightToLine, ArrowLeftToLine, DoorOpen, Percent, Plus, Banknote, Gauge, TrendingUp, CalendarRange, ChevronRight } from "lucide-react";
 
 export const dynamic = "force-dynamic";
 
@@ -18,12 +20,12 @@ export default async function DashboardPage() {
   const prevMes = `${prevM.getFullYear()}-${String(prevM.getMonth() + 1).padStart(2, "0")}-01`;
   const diasDecorridos = Number(hoje.slice(8, 10));
 
-  const [{ count: totalAcom }, { data: emCasa }, { data: checkins }, { data: checkouts }, { data: ultimas }, { data: revenueRows }, { data: mesRows }, { data: prevRows }] =
+  const [{ count: totalAcom }, { data: emCasa }, { data: checkins }, { data: checkouts }, { data: ultimas }, { data: revenueRows }, { data: mesRows }, { data: prevRows }, { data: proximas7 }] =
     await Promise.all([
       supabase.from("acomodacoes").select("*", { count: "exact", head: true }).eq("ativo", true),
       supabase.from("reservas").select("id, acomodacoes(nome), clientes(nome)").eq("status", "checkin"),
       supabase.from("reservas").select("id, acomodacoes(nome), clientes(nome)").eq("status", "reservada").eq("checkin", hoje),
-      supabase.from("reservas").select("id, acomodacoes(nome), clientes(nome)").eq("status", "checkin").eq("checkout", hoje),
+      supabase.from("reservas").select("id, acomodacoes(nome), clientes(nome), valor_total, valor_pago").eq("status", "checkin").eq("checkout", hoje),
       supabase.from("reservas").select("id, checkin, checkout, valor_total, status, acomodacoes(nome), clientes(nome)")
         .order("created_at", { ascending: false }).limit(6),
       supabase.from("reservas").select("checkout, valor_pago").eq("status", "checkout")
@@ -32,7 +34,19 @@ export default async function DashboardPage() {
         .gte("checkout", mesInicio).lt("checkout", nextMes),
       supabase.from("reservas").select("valor_pago").eq("status", "checkout")
         .gte("checkout", prevMes).lt("checkout", mesInicio),
+      supabase.from("reservas").select("id, checkin, acomodacoes(nome), clientes(nome)")
+        .eq("status", "reservada").gt("checkin", hoje).lte("checkin", new Date(Date.now() + 7 * 864e5).toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" }))
+        .order("checkin", { ascending: true }).limit(8),
     ]);
+
+  const saidaIds = (checkouts || []).map((s: any) => s.id);
+  const consumoSaidas = new Map<number, number>();
+  if (saidaIds.length) {
+    const { data: cons } = await supabase.from("consumo").select("reserva_id, total").in("reserva_id", saidaIds);
+    for (const x of (cons || []) as any[]) {
+      consumoSaidas.set(x.reserva_id, (consumoSaidas.get(x.reserva_id) || 0) + Number(x.total));
+    }
+  }
 
   const ocupacao = totalAcom ? Math.round(((emCasa?.length ?? 0) / totalAcom) * 100) : 0;
   const receitaHoje = (revenueRows || []).filter((r: any) => r.checkout === hoje).reduce((s: number, r: any) => s + Number(r.valor_pago), 0);
@@ -83,6 +97,82 @@ export default async function DashboardPage() {
           icon={<TrendingUp size={18} />}
         />
       </div>
+
+      {/* Operação de hoje: agir sem sair do painel */}
+      <section className="mt-6">
+        <div className="mb-2 flex items-center justify-between gap-3">
+          <h2 className="font-display text-lg font-semibold text-pine-950">Operação de hoje</h2>
+          <Link href="/mapa" className="inline-flex items-center gap-1 text-xs font-semibold text-pine-700 transition hover:text-pine-900">Ver mapa completo <ChevronRight size={14} /></Link>
+        </div>
+        <div className="grid gap-4 lg:grid-cols-3">
+          {/* Chegadas */}
+          <div className="card p-4">
+            <h3 className="flex items-center gap-2 text-sm font-semibold uppercase tracking-wider text-pine-700">
+              <ArrowRightToLine size={15} className="text-emerald-600" /> Chegadas hoje
+              <span className="badge bg-emerald-100 text-emerald-800">{checkins?.length ?? 0}</span>
+            </h3>
+            <ul className="mt-2 divide-y divide-pine-100">
+              {(checkins || []).map((r: any) => (
+                <li key={r.id} className="flex items-center justify-between gap-2 py-2">
+                  <div className="min-w-0">
+                    <p className="truncate text-[13px] font-semibold text-pine-900">{r.clientes?.nome ?? "Cliente avulso"}</p>
+                    <p className="text-[10px] text-pine-600/70">{r.acomodacoes?.nome}</p>
+                  </div>
+                  <form action={setReservaStatus}>
+                    <input type="hidden" name="id" value={r.id} /><input type="hidden" name="status" value="checkin" />
+                    <button title="Confirmar check-in" className="rounded-lg border border-emerald-200 px-2 py-1.5 text-[10px] font-bold uppercase tracking-wide text-emerald-700 transition hover:bg-emerald-50">Check-in</button>
+                  </form>
+                </li>
+              ))}
+              {(!checkins || checkins.length === 0) && <li className="py-3 text-center text-[11px] text-pine-600/60">Nenhuma chegada pendente.</li>}
+            </ul>
+          </div>
+          {/* Saídas */}
+          <div className="card p-4">
+            <h3 className="flex items-center gap-2 text-sm font-semibold uppercase tracking-wider text-pine-700">
+              <ArrowLeftToLine size={15} className="text-sky-600" /> Saídas hoje
+              <span className="badge bg-sky-100 text-sky-800">{checkouts?.length ?? 0}</span>
+            </h3>
+            <ul className="mt-2 divide-y divide-pine-100">
+              {(checkouts || []).map((r: any) => {
+                const saldo = Number(r.valor_total) + (consumoSaidas.get(r.id) || 0) - Number(r.valor_pago);
+                return (
+                  <li key={r.id} className="flex items-center justify-between gap-2 py-2">
+                    <div className="min-w-0">
+                      <p className="truncate text-[13px] font-semibold text-pine-900">{r.clientes?.nome ?? "Cliente avulso"}</p>
+                      <p className="text-[10px] text-pine-600/70">{r.acomodacoes?.nome}{saldo > 0.009 && <span className="ml-1.5 font-semibold text-red-600">saldo {fmtMoeda(saldo)}</span>}</p>
+                    </div>
+                    <form action={setReservaStatus}>
+                      <input type="hidden" name="id" value={r.id} /><input type="hidden" name="status" value="checkout" />
+                      <ConfirmCheckoutButton saldo={saldo} title="Check-out" className={`rounded-lg border px-2 py-1.5 text-[10px] font-bold uppercase tracking-wide transition ${saldo > 0.009 ? "border-amber-300 text-amber-800 hover:bg-amber-50" : "border-sky-200 text-sky-700 hover:bg-sky-50"}`}>Check-out</ConfirmCheckoutButton>
+                    </form>
+                  </li>
+                );
+              })}
+              {(!checkouts || checkouts.length === 0) && <li className="py-3 text-center text-[11px] text-pine-600/60">Nenhuma saída pendente.</li>}
+            </ul>
+          </div>
+          {/* Próximos 7 dias */}
+          <div className="card p-4">
+            <h3 className="flex items-center gap-2 text-sm font-semibold uppercase tracking-wider text-pine-700">
+              <CalendarRange size={15} className="text-brass-600" /> Próximos 7 dias
+              <span className="badge bg-brass-400/15 text-brass-600">{proximas7?.length ?? 0} chegada(s)</span>
+            </h3>
+            <ul className="mt-2 divide-y divide-pine-100">
+              {(proximas7 || []).map((r: any) => (
+                <li key={r.id} className="flex items-center justify-between gap-2 py-2">
+                  <div className="min-w-0">
+                    <p className="truncate text-[13px] font-semibold text-pine-900">{r.clientes?.nome ?? "Cliente avulso"}</p>
+                    <p className="text-[10px] text-pine-600/70">{r.acomodacoes?.nome}</p>
+                  </div>
+                  <span className="shrink-0 rounded-lg border border-pine-100 bg-cream px-2 py-1 text-[10px] font-semibold text-pine-800">{fmtData(r.checkin)}</span>
+                </li>
+              ))}
+              {(!proximas7 || proximas7.length === 0) && <li className="py-3 text-center text-[11px] text-pine-600/60">Nenhuma chegada nos próximos 7 dias.</li>}
+            </ul>
+          </div>
+        </div>
+      </section>
 
       <div className="mt-6 grid gap-6 xl:grid-cols-5">
         <section className="card p-5 xl:col-span-3">

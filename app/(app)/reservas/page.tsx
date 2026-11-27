@@ -3,7 +3,7 @@ import { supabaseServer } from "@/lib/supabase/server";
 import { fmtMoeda, fmtData } from "@/lib/utils";
 import { PageHeader, Banner, StatusBadge, EmptyState } from "@/components/ui";
 import { setReservaStatus } from "../actions";
-import { Plus, ArrowRightToLine, ArrowLeftToLine, Ban } from "lucide-react";
+import { Plus, ArrowRightToLine, ArrowLeftToLine, Ban, Printer } from "lucide-react";
 import ConfirmCheckoutButton from "@/components/ConfirmCheckoutButton";
 
 export const dynamic = "force-dynamic";
@@ -104,6 +104,15 @@ export default async function ReservasPage({ searchParams }: { searchParams: { o
                           </ConfirmCheckoutButton>
                         </form>
                       )}
+                      <a
+                        href={`/recibo/${r.id}`}
+                        target="_blank"
+                        rel="noreferrer"
+                        title="Recibo de hospedagem (imprimir)"
+                        className="rounded-lg border border-pine-100 p-2 text-pine-700 transition hover:border-brass-400/60 hover:text-pine-900"
+                      >
+                        <Printer size={16} />
+                      </a>
                       {(r.status === "reservada" || r.status === "checkin") && (
                         <form action={setReservaStatus}>
                           <input type="hidden" name="id" value={r.id} /><input type="hidden" name="status" value="cancelada" />

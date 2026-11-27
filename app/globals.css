@@ -114,3 +114,8 @@ body {
     animation-duration: 0.01ms !important;
   }
 }
+
+@page {
+  size: A4;
+  margin: 12mm;
+}

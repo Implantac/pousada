@@ -22,8 +22,8 @@ export default {
         cream: "#FAF8F3",
       },
       fontFamily: {
-        display: ["Fraunces", "Georgia", "serif"],
-        sans: ["Inter", "system-ui", "-apple-system", "sans-serif"],
+        display: ["var(--font-display)", "Space Grotesk", "system-ui", "sans-serif"],
+        sans: ["var(--font-sans)", "Inter", "system-ui", "-apple-system", "sans-serif"],
       },
       boxShadow: {
         card: "0 1px 2px rgba(11,31,26,.06), 0 8px 24px -12px rgba(11,31,26,.25)",

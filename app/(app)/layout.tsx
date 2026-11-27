@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { LogOut } from "lucide-react";
 import { supabaseServer } from "@/lib/supabase/server";
 import Sidebar from "@/components/Sidebar";
+import BuscaGlobal from "@/components/BuscaGlobal";
 
 export const dynamic = "force-dynamic";
 
@@ -40,9 +41,12 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       <Sidebar userName={userName} nivel={nivel} />
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="flex items-center justify-between border-b border-pine-100/80 bg-cream/80 px-4 py-3 backdrop-blur lg:px-8">
-          <p className="hidden text-xs font-medium uppercase tracking-[.25em] text-pine-600/70 sm:block">
-            {hojeFmt}
-          </p>
+          <div className="flex min-w-0 flex-1 items-center gap-4">
+            <p className="hidden text-xs font-medium uppercase tracking-[.25em] text-pine-600/70 xl:block">
+              {hojeFmt}
+            </p>
+            <BuscaGlobal />
+          </div>
           <form action={logout}>
             <button className="flex items-center gap-2 rounded-xl border border-pine-100 bg-white px-3 py-1.5 text-xs font-semibold text-pine-800 transition hover:bg-pine-100/70">
               <LogOut size={14} /> Sair
