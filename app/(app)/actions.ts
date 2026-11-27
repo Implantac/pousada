@@ -240,15 +240,25 @@ export async function setReservaStatus(formData: FormData) {
 
   const motivo = String(formData.get("motivo") || "").trim().slice(0, 300);
   const patch: Record<string, unknown> = { status };
-  if (status === "cancelada" && motivo) {
-    const { data: cur } = await supabase.from("reservas").select("observacoes").eq("id", id).maybeSingle();
+  let estornoValor = 0;
+  if (status === "cancelada") {
+    const { data: cur } = await supabase.from("reservas").select("observacoes, valor_pago").eq("id", id).maybeSingle();
     const stamp = new Date().toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" });
-    patch.observacoes = [cur?.observacoes, `[Cancelamento ${stamp}] ${motivo}`].filter(Boolean).join("\n");
+    const notas: string[] = [];
+    if (motivo) notas.push(`[Cancelamento ${stamp}] ${motivo}`);
+    const pagoAtual = Number(cur?.valor_pago ?? 0);
+    if (String(formData.get("estornar") || "") === "1" && pagoAtual > 0) {
+      patch.valor_pago = 0;
+      estornoValor = pagoAtual;
+      notas.push(`[Estorno ${stamp}] Devolução de ${fmtMoeda(pagoAtual)} ao hóspede`);
+    }
+    if (notas.length) patch.observacoes = [cur?.observacoes, ...notas].filter(Boolean).join("\n");
   }
   const { error } = await supabase.from("reservas").update(patch).eq("id", id);
   if (error) fail("/reservas", errMsg(error));
   const rotulo: Record<string, string> = { checkin: "Check-in realizado", checkout: "Check-out realizado", cancelada: "Reserva cancelada" };
   await audit(supabase, user.id, "status", "reservas", `Reserva #${id}: ${rotulo[status]}${motivo ? ` — motivo: ${motivo}` : ""}`);
+  if (estornoValor > 0) await audit(supabase, user.id, "estorno", "reservas", `Reserva #${id}: estorno de ${fmtMoeda(estornoValor)} registrado no cancelamento (valor pago zerado)`);
   revalidatePath("/reservas");
   revalidatePath("/");
   ok("/reservas", `${rotulo[status]}.`);

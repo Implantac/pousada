@@ -10,19 +10,26 @@ import CancelReservaButton from "@/components/CancelReservaButton";
 
 export const dynamic = "force-dynamic";
 
-export default async function ReservasPage({ searchParams }: { searchParams: { ok?: string; erro?: string; q?: string; status?: string } }) {
+export default async function ReservasPage({ searchParams }: { searchParams: { ok?: string; erro?: string; q?: string; status?: string; page?: string } }) {
   const supabase = supabaseServer();
   const q = (searchParams.q || "").trim();
   const status = searchParams.status || "";
+  const page = Math.max(1, Number(searchParams.page) || 1);
+  const pageSize = 40;
+  const from = (page - 1) * pageSize;
 
   let query = supabase
     .from("reservas")
-    .select("id, checkin, checkout, diarias, valor_total, valor_pago, status, observacoes, precheckin_token, precheckin_em, acomodacoes(nome), clientes(nome, celular, telefone), formas_pagamento(nome)")
-    .order("checkin", { ascending: false })
-    .limit(200);
+    .select("id, checkin, checkout, diarias, valor_total, valor_pago, status, observacoes, precheckin_token, precheckin_em, acomodacoes(nome), clientes(nome, celular, telefone), formas_pagamento(nome)", { count: "exact" })
+    .order("checkin", { ascending: false });
   if (status) query = query.eq("status", status);
+  // Busca livre filtra no cliente sobre uma janela de 200; navegação paginada usa páginas de 40.
+  query = q ? query.limit(200) : query.range(from, from + pageSize - 1);
 
-  const { data: rows, error } = await query;
+  const { data: rows, error, count } = await query;
+  const total = count ?? 0;
+  const pages = Math.max(1, Math.ceil(total / pageSize));
+  const pageHref = (p: number) => `/reservas?${new URLSearchParams({ ...(status ? { status } : {}), page: String(p) }).toString()}`;
   let list = (rows || []) as any[];
   const ids = list.map((r) => r.id);
   const consumoPorReserva = new Map<number, number>();
@@ -160,7 +167,7 @@ export default async function ReservasPage({ searchParams }: { searchParams: { o
                       {(r.status === "reservada" || r.status === "checkin") && (
                         <form action={setReservaStatus}>
                           <input type="hidden" name="id" value={r.id} /><input type="hidden" name="status" value="cancelada" />
-                          <CancelReservaButton className="rounded-lg border border-red-200 p-2 text-red-600 transition hover:bg-red-50" />
+                          <CancelReservaButton valorPago={Number(r.valor_pago)} className="rounded-lg border border-red-200 p-2 text-red-600 transition hover:bg-red-50" />
                         </form>
                       )}
                     </div>
@@ -256,7 +263,7 @@ export default async function ReservasPage({ searchParams }: { searchParams: { o
                   {(r.status === "reservada" || r.status === "checkin") && (
                     <form action={setReservaStatus}>
                       <input type="hidden" name="id" value={r.id} /><input type="hidden" name="status" value="cancelada" />
-                      <CancelReservaButton className="rounded-lg border border-red-200 p-2 text-red-600 transition hover:bg-red-50" />
+                      <CancelReservaButton valorPago={Number(r.valor_pago)} className="rounded-lg border border-red-200 p-2 text-red-600 transition hover:bg-red-50" />
                     </form>
                   )}
                 </div>
@@ -265,6 +272,15 @@ export default async function ReservasPage({ searchParams }: { searchParams: { o
         ))}
         {list.length === 0 && <div className="card p-6"><EmptyState title="Nenhuma reserva encontrada" hint="Ajuste os filtros ou crie uma nova reserva." /></div>}
       </div>
+      {!q && pages > 1 && (
+        <div className="card mt-3 flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 text-xs text-muted">
+          <span>Página {page} de {pages} · {total} reserva(s){status ? ` · filtro: ${status}` : ""}</span>
+          <div className="flex gap-2">
+            {page > 1 && <a className="btn-ghost !px-3 !py-1.5 text-xs" href={pageHref(page - 1)}>← Anterior</a>}
+            {page < pages && <a className="btn-ghost !px-3 !py-1.5 text-xs" href={pageHref(page + 1)}>Próxima →</a>}
+          </div>
+        </div>
+      )}
     </>
   );
 }

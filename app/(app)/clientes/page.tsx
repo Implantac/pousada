@@ -7,14 +7,20 @@ import { Pencil, UserPlus, Search } from "lucide-react";
 
 export const dynamic = "force-dynamic";
 
-export default async function ClientesPage({ searchParams }: { searchParams: { ok?: string; erro?: string; q?: string; edit?: string } }) {
+export default async function ClientesPage({ searchParams }: { searchParams: { ok?: string; erro?: string; q?: string; edit?: string; page?: string } }) {
   const supabase = supabaseServer();
   const q = (searchParams.q || "").trim();
   const editId = Number(searchParams.edit || 0);
+  const page = Math.max(1, Number(searchParams.page) || 1);
+  const pageSize = 40;
+  const from = (page - 1) * pageSize;
 
-  let query = supabase.from("clientes").select("*").order("nome").limit(300);
+  let query = supabase.from("clientes").select("*", { count: "exact" }).order("nome");
   if (q) query = query.ilike("nome", `%${q}%`);
-  const { data: clientes } = await query;
+  const { data: clientes, count } = await query.range(from, from + pageSize - 1);
+  const total = count ?? 0;
+  const pages = Math.max(1, Math.ceil(total / pageSize));
+  const pageHref = (p: number) => `/clientes?${new URLSearchParams({ ...(q ? { q } : {}), page: String(p) }).toString()}`;
 
   const editando = editId ? (clientes || []).find((c: any) => c.id === editId) || (await supabase.from("clientes").select("*").eq("id", editId).maybeSingle()).data : null;
   const e: any = editando || {};
@@ -43,17 +49,17 @@ export default async function ClientesPage({ searchParams }: { searchParams: { o
 
       <div className="card overflow-hidden">
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[860px]">
+          <table className="w-full min-w-[640px] lg:min-w-[860px]">
             <thead className="bg-pine-100/50">
-              <tr><th className="th">Nome</th><th className="th">Documento</th><th className="th">Contato</th><th className="th">Nascimento</th><th className="th">Status</th><th className="th text-right">Ações</th></tr>
+              <tr><th className="th">Nome</th><th className="th hidden md:table-cell">Documento</th><th className="th">Contato</th><th className="th hidden lg:table-cell">Nascimento</th><th className="th">Status</th><th className="th text-right">Ações</th></tr>
             </thead>
             <tbody className="divide-y divide-pine-100">
               {(clientes || []).map((c: any) => (
                 <tr key={c.id} className="transition hover:bg-cream">
                   <td className="td font-medium"><a href={`/clientes/${c.id}`} className="text-pine-900 transition hover:text-brass-600 hover:underline" title="Ver perfil e histórico">{c.nome}</a></td>
-                  <td className="td text-xs text-pine-700">{c.cpf || "—"}</td>
+                  <td className="td hidden text-xs text-pine-700 md:table-cell">{c.cpf || "—"}</td>
                   <td className="td text-xs">{c.celular || c.telefone || c.email || "—"}</td>
-                  <td className="td text-xs">{fmtData(c.data_nascimento)}</td>
+                  <td className="td hidden text-xs lg:table-cell">{fmtData(c.data_nascimento)}</td>
                   <td className="td"><AtivoBadge ativo={c.ativo} /></td>
                   <td className="td">
                     <div className="flex justify-end gap-1.5">
@@ -73,6 +79,15 @@ export default async function ClientesPage({ searchParams }: { searchParams: { o
           </table>
           {(!clientes || clientes.length === 0) && <div className="p-6"><EmptyState title="Nenhum cliente encontrado" hint="Cadastre o primeiro hóspede no formulário acima." /></div>}
         </div>
+        {pages > 1 && (
+          <div className="flex items-center justify-between gap-2 border-t border-line px-4 py-2.5 text-xs text-muted">
+            <span>Página {page} de {pages} · {total} cliente(s)</span>
+            <div className="flex gap-2">
+              {page > 1 && <a className="btn-ghost !px-3 !py-1.5 text-xs" href={pageHref(page - 1)}>← Anterior</a>}
+              {page < pages && <a className="btn-ghost !px-3 !py-1.5 text-xs" href={pageHref(page + 1)}>Próxima →</a>}
+            </div>
+          </div>
+        )}
       </div>
     </>
   );

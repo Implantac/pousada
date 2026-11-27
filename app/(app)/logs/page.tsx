@@ -30,6 +30,7 @@ export default async function LogsPage({ searchParams }: { searchParams: { acao?
     entrada: "bg-emerald-100 text-emerald-800",
     saida: "bg-red-100 text-red-700",
     vínculo: "bg-violet-100 text-violet-800",
+    estorno: "bg-red-100 text-red-700",
   };
 
   return (
@@ -42,7 +43,7 @@ export default async function LogsPage({ searchParams }: { searchParams: { acao?
             <input name="q" defaultValue={q} placeholder="Buscar na descrição ou tabela…" className="input w-52" />
             <select name="acao" defaultValue={acao} className="input w-auto">
               <option value="">Todas as ações</option>
-              {["cadastro", "edição", "status", "pagamento", "exclusão", "entrada", "saida", "vínculo"].map((a) => <option key={a} value={a}>{a}</option>)}
+              {["cadastro", "edição", "status", "pagamento", "exclusão", "entrada", "saida", "vínculo", "estorno"].map((a) => <option key={a} value={a}>{a}</option>)}
             </select>
             <button className="btn-primary">Filtrar</button>
           </form>

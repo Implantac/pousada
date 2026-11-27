@@ -13,7 +13,7 @@ export default async function ReciboPage({ params }: { params: { id: string } })
   if (!Number.isFinite(id)) notFound();
   const supabase = supabaseServer();
 
-  const [{ data: r }, { data: consumo }, { data: estab }] = await Promise.all([
+  const [{ data: r }, { data: consumo }, { data: estab }, { data: ultimaBaixa }] = await Promise.all([
     supabase
       .from("reservas")
       .select("id, checkin, checkout, diarias, valor_total, valor_pago, status, observacoes, created_at, acomodacoes(nome), clientes(nome, cpf, telefone, celular, email), formas_pagamento(nome)")
@@ -21,6 +21,7 @@ export default async function ReciboPage({ params }: { params: { id: string } })
       .maybeSingle(),
     supabase.from("consumo").select("descricao, quantidade, valor_unitario, total").eq("reserva_id", id).order("created_at"),
     supabase.from("estabelecimento").select("*").limit(1).maybeSingle(),
+    supabase.from("logs").select("created_at").eq("acao", "pagamento").ilike("descricao", `Reserva #${id}: pagamento%`).order("created_at", { ascending: false }).limit(1).maybeSingle(),
   ]);
   if (!r) notFound();
 
@@ -163,6 +164,9 @@ export default async function ReciboPage({ params }: { params: { id: string } })
             <span>{fmtMoeda(Math.max(0, saldo))}</span>
           </div>
           {res.formas_pagamento?.nome && <p className="mt-1 text-[11px] text-pine-600/80">Forma de pagamento: {res.formas_pagamento.nome}</p>}
+          {(ultimaBaixa as any)?.created_at && (
+            <p className="mt-0.5 text-[10px] text-pine-600/70">{quitada ? "Quitada em" : "Última baixa em"} {fmtDataHora((ultimaBaixa as any).created_at)}</p>
+          )}
         </div>
 
         {res.status === "cancelada" && (
