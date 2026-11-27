@@ -5,7 +5,7 @@ import { PageHeader, StatCard, StatusBadge, EmptyState } from "@/components/ui";
 import { ReceitaDiariaChart } from "@/components/charts";
 import { setReservaStatus } from "./actions";
 import ConfirmCheckoutButton from "@/components/ConfirmCheckoutButton";
-import { BedDouble, ArrowRightToLine, ArrowLeftToLine, DoorOpen, Percent, Plus, Banknote, Gauge, TrendingUp, CalendarRange, ChevronRight } from "lucide-react";
+import { BedDouble, ArrowRightToLine, ArrowLeftToLine, DoorOpen, Percent, Plus, Banknote, Gauge, TrendingUp, CalendarRange, ChevronRight, AlertTriangle, CheckCircle2, Wallet, Sparkles } from "lucide-react";
 
 export const dynamic = "force-dynamic";
 
@@ -20,7 +20,7 @@ export default async function DashboardPage() {
   const prevMes = `${prevM.getFullYear()}-${String(prevM.getMonth() + 1).padStart(2, "0")}-01`;
   const diasDecorridos = Number(hoje.slice(8, 10));
 
-  const [{ count: totalAcom }, { data: emCasa }, { data: checkins }, { data: checkouts }, { data: ultimas }, { data: revenueRows }, { data: mesRows }, { data: prevRows }, { data: proximas7 }] =
+  const [{ count: totalAcom }, { data: emCasa }, { data: checkins }, { data: checkouts }, { data: ultimas }, { data: revenueRows }, { data: mesRows }, { data: prevRows }, { data: proximas7 }, { data: previstas30 }, { data: indisponiveis }] =
     await Promise.all([
       supabase.from("acomodacoes").select("*", { count: "exact", head: true }).eq("ativo", true),
       supabase.from("reservas").select("id, acomodacoes(nome), clientes(nome)").eq("status", "checkin"),
@@ -34,9 +34,13 @@ export default async function DashboardPage() {
         .gte("checkout", mesInicio).lt("checkout", nextMes),
       supabase.from("reservas").select("valor_pago").eq("status", "checkout")
         .gte("checkout", prevMes).lt("checkout", mesInicio),
-      supabase.from("reservas").select("id, checkin, acomodacoes(nome), clientes(nome)")
+      supabase.from("reservas").select("id, checkin, valor_pago, acomodacoes(nome), clientes(nome)")
         .eq("status", "reservada").gt("checkin", hoje).lte("checkin", new Date(Date.now() + 7 * 864e5).toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" }))
         .order("checkin", { ascending: true }).limit(8),
+      supabase.from("reservas").select("diarias, valor_total")
+        .in("status", ["reservada", "checkin"]).gte("checkin", hoje)
+        .lte("checkin", new Date(Date.now() + 30 * 864e5).toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" })),
+      supabase.from("acomodacoes").select("id, nome, situacao").eq("ativo", true).neq("situacao", "disponivel"),
     ]);
 
   const saidaIds = (checkouts || []).map((s: any) => s.id);
@@ -59,6 +63,20 @@ export default async function DashboardPage() {
   const revpar = totalAcom ? totVendidoMes / (totalAcom * diasDecorridos) : 0;
   const deltaMes = receitaMesAnterior > 0 ? Math.round(((receitaMes - receitaMesAnterior) / receitaMesAnterior) * 100) : null;
 
+  // previsão de receita (próximos 30 dias)
+  const receitaPrevista30 = (previstas30 || []).reduce((s: number, r: any) => s + Number(r.valor_total), 0);
+  const diariasPrevistas30 = (previstas30 || []).reduce((s: number, r: any) => s + Number(r.diarias), 0);
+  const ocupPrevista30 = totalAcom ? Math.min(100, Math.round((diariasPrevistas30 / (totalAcom * 30)) * 100)) : 0;
+
+  // central de alertas inteligentes
+  const saidasComSaldo = (checkouts || []).filter((r: any) => Number(r.valor_total) + (consumoSaidas.get(r.id) || 0) - Number(r.valor_pago) > 0.009);
+  const chegadasSemEntrada = (proximas7 || []).filter((r: any) => Number(r.valor_pago) <= 0.009);
+  const indisponiveisList = ((indisponiveis || []) as any[]) ?? [];
+  const alertas: { tom: "red" | "amber"; texto: string; href: string }[] = [];
+  if (saidasComSaldo.length > 0) alertas.push({ tom: "red", texto: `${saidasComSaldo.length} saída(s) hoje com saldo pendente`, href: "/reservas?status=checkin" });
+  if (indisponiveisList.length > 0) alertas.push({ tom: "amber", texto: `${indisponiveisList.length} acomodação(ões) em limpeza/manutenção: ${indisponiveisList.map((a) => a.nome).slice(0, 3).join(", ")}${indisponiveisList.length > 3 ? "…" : ""}`, href: "/acomodacoes" });
+  if (chegadasSemEntrada.length > 0) alertas.push({ tom: "amber", texto: `${chegadasSemEntrada.length} chegada(s) nos próximos 7 dias sem nenhuma entrada (valor pago = 0)`, href: "/reservas?status=reservada" });
+
   // gráfico: receita por dia nos últimos 14 dias
   const dayMap = new Map<string, number>();
   for (let i = 13; i >= 0; i--) {
@@ -78,6 +96,31 @@ export default async function DashboardPage() {
         actions={<Link href="/reservas/nova" className="btn-brass"><Plus size={16} /> Nova reserva</Link>}
       />
 
+      {alertas.length > 0 ? (
+        <div className="mb-4 flex flex-col gap-2">
+          {alertas.map((a, i) => (
+            <Link
+              key={i}
+              href={a.href}
+              className={`group flex items-center gap-3 rounded-xl border px-4 py-2.5 text-sm font-medium transition ${
+                a.tom === "red"
+                  ? "border-red-200 bg-red-50 text-red-800 hover:bg-red-100"
+                  : "border-amber-200 bg-amber-50 text-amber-900 hover:bg-amber-100"
+              }`}
+            >
+              <AlertTriangle size={16} className={a.tom === "red" ? "text-red-500" : "text-amber-500"} />
+              <span className="flex-1">{a.texto}</span>
+              <ChevronRight size={14} className="transition group-hover:translate-x-0.5" />
+            </Link>
+          ))}
+        </div>
+      ) : (
+        <div className="mb-4 flex items-center gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-sm font-medium text-emerald-900">
+          <CheckCircle2 size={16} className="text-emerald-600" />
+          Operação em ordem — nenhuma pendência para hoje.
+        </div>
+      )}
+
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6 lg:gap-4">
         <StatCard label="Hospedados" value={emCasa?.length ?? 0} hint="acomodações ocupadas" icon={<BedDouble size={18} />} />
         <StatCard label="Ocupação" value={`${ocupacao}%`} hint={`${totalAcom ?? 0} acomodações ativas`} icon={<Percent size={18} />} />
@@ -87,9 +130,15 @@ export default async function DashboardPage() {
         <StatCard label="Receita 14d" value={<span className="text-xl">{fmtMoeda(receita14)}</span>} hint="últimos 14 dias" icon={<BedDouble size={18} />} />
       </div>
 
-      <div className="mt-4 grid gap-3 sm:grid-cols-3 lg:gap-4">
+      <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4 lg:gap-4">
         <StatCard label="Diária média (ADR · mês)" value={<span className="text-xl">{fmtMoeda(adr)}</span>} hint={`${totDiariasMes} diária(s) · ${fmtMoeda(totVendidoMes)} vendidos`} icon={<Banknote size={18} />} />
         <StatCard label="RevPAR (mês)" value={<span className="text-xl">{fmtMoeda(revpar)}</span>} hint={`${totalAcom ?? 0} acomodações × ${diasDecorridos} dia(s)`} icon={<Gauge size={18} />} />
+        <StatCard
+          label="Previsão 30 dias"
+          value={<span className="text-xl">{fmtMoeda(receitaPrevista30)}</span>}
+          hint={`${diariasPrevistas30} diária(s) · ocupação prevista ${ocupPrevista30}%`}
+          icon={<Sparkles size={18} />}
+        />
         <StatCard
           label="Receita no mês"
           value={<span className="text-xl">{fmtMoeda(receitaMes)}</span>}

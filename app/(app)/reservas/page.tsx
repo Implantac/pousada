@@ -3,7 +3,8 @@ import { supabaseServer } from "@/lib/supabase/server";
 import { fmtMoeda, fmtData } from "@/lib/utils";
 import { PageHeader, Banner, StatusBadge, EmptyState } from "@/components/ui";
 import { setReservaStatus } from "../actions";
-import { Plus, ArrowRightToLine, ArrowLeftToLine, Ban, Printer } from "lucide-react";
+import { Plus, ArrowRightToLine, ArrowLeftToLine, Ban, Printer, MessageCircle } from "lucide-react";
+import { whatsappLink, msgConfirmacaoReserva, msgLembreteCheckout, msgAgradecimento } from "@/lib/whatsapp";
 import ConfirmCheckoutButton from "@/components/ConfirmCheckoutButton";
 
 export const dynamic = "force-dynamic";
@@ -15,7 +16,7 @@ export default async function ReservasPage({ searchParams }: { searchParams: { o
 
   let query = supabase
     .from("reservas")
-    .select("id, checkin, checkout, diarias, valor_total, valor_pago, status, observacoes, acomodacoes(nome), clientes(nome), formas_pagamento(nome)")
+    .select("id, checkin, checkout, diarias, valor_total, valor_pago, status, observacoes, acomodacoes(nome), clientes(nome, celular, telefone), formas_pagamento(nome)")
     .order("checkin", { ascending: false })
     .limit(200);
   if (status) query = query.eq("status", status);
@@ -31,6 +32,15 @@ export default async function ReservasPage({ searchParams }: { searchParams: { o
     }
   }
   const saldoDe = (r: any) => Number(r.valor_total) + (consumoPorReserva.get(r.id) || 0) - Number(r.valor_pago);
+  const wppDe = (r: any) => {
+    const cli = r.clientes ?? {};
+    const nome = (cli.nome ?? "hóspede").split(" ")[0];
+    const tel = cli.celular || cli.telefone;
+    if (r.status === "reservada") return whatsappLink(tel, msgConfirmacaoReserva({ nome, id: r.id, checkin: fmtData(r.checkin), checkout: fmtData(r.checkout), diarias: Number(r.diarias), acomodacao: r.acomodacoes?.nome, total: fmtMoeda(r.valor_total) }));
+    if (r.status === "checkin") return whatsappLink(tel, msgLembreteCheckout({ nome, checkout: fmtData(r.checkout) }));
+    if (r.status === "checkout") return whatsappLink(tel, msgAgradecimento({ nome }));
+    return null;
+  };
   if (q) {
     const needle = q.toLowerCase();
     list = list.filter((r) =>
@@ -103,6 +113,17 @@ export default async function ReservasPage({ searchParams }: { searchParams: { o
                             <ArrowLeftToLine size={16} />
                           </ConfirmCheckoutButton>
                         </form>
+                      )}
+                      {wppDe(r) && (
+                        <a
+                          href={wppDe(r)!}
+                          target="_blank"
+                          rel="noreferrer"
+                          title="Enviar WhatsApp (confirmação / lembrete / agradecimento)"
+                          className="rounded-lg border border-emerald-200 p-2 text-emerald-700 transition hover:bg-emerald-50"
+                        >
+                          <MessageCircle size={16} />
+                        </a>
                       )}
                       <a
                         href={`/recibo/${r.id}`}

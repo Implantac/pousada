@@ -48,19 +48,62 @@ export async function GET(request: NextRequest) {
       }
     }
     const fmt2 = (n: number) => n.toFixed(2).replace(".", ",");
-    const lines = ["Mês;Reservas finalizadas;Diárias;Ocupação %;Faturado;Recebido;ADR"];
+    const linhas: string[] = [];
+    const totMes = { diarias: 0, faturado: 0 };
+    for (const m of meses) {
+      const a = agg.get(m.key)!;
+      totMes.diarias += a.diarias;
+      totMes.faturado += a.faturado;
+    }
+    const diasTotalJanela = meses.reduce((s, m) => s + (m.key === hojeS.slice(0, 7) ? diaAtual : m.dias), 0);
+    const lines = ["Mês;Reservas finalizadas;Diárias;Ocupação %;Faturado;Recebido;ADR;RevPAR"];
     for (const m of meses) {
       const a = agg.get(m.key)!;
       const baseDias = m.key === hojeS.slice(0, 7) ? diaAtual : m.dias;
       const ocup = totAcom > 0 ? Math.min(100, Math.round((a.diarias / (totAcom * baseDias)) * 100)) : 0;
       const adr = a.diarias > 0 ? a.faturado / a.diarias : 0;
-      lines.push([m.label, a.reservas, a.diarias, `${ocup}%`, fmt2(a.faturado), fmt2(a.recebido), fmt2(adr)].join(";"));
+      const revpar = totAcom > 0 ? a.faturado / (totAcom * baseDias) : 0;
+      linhas.push([m.label, a.reservas, a.diarias, `${ocup}%`, fmt2(a.faturado), fmt2(a.recebido), fmt2(adr), fmt2(revpar)].join(";"));
     }
+    lines.push(...linhas);
     const csv = "\ufeff" + lines.join("\r\n");
     return new NextResponse(csv, {
       headers: {
         "Content-Type": "text/csv; charset=utf-8",
         "Content-Disposition": 'attachment; filename="relatorio-ocupacao-12-meses.csv"',
+      },
+    });
+  }
+
+  // Modo ranking: CSV de faturamento por acomodação (12 meses)
+  if (p.get("tipo") === "ranking") {
+    const hojeS = new Date().toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" });
+    const inicio12 = new Date(new Date(hojeS + "T00:00:00").getTime() - 365 * 864e5).toLocaleDateString("sv-SE");
+    const { data: finRows } = await supabase.from("reservas").select("checkout, diarias, valor_total, valor_pago, acomodacao_id, acomodacoes(nome)").eq("status", "checkout").gte("checkout", inicio12).lte("checkout", hojeS);
+    const rankMap = new Map<number, { nome: string; estadias: number; diarias: number; faturado: number; recebido: number }>();
+    for (const r of (finRows || []) as any[]) {
+      const id = Number(r.acomodacao_id);
+      const cur = rankMap.get(id) || { nome: r.acomodacoes?.nome ?? `Acomodação #${id}`, estadias: 0, diarias: 0, faturado: 0, recebido: 0 };
+      cur.estadias += 1;
+      cur.diarias += Number(r.diarias);
+      cur.faturado += Number(r.valor_total);
+      cur.recebido += Number(r.valor_pago);
+      rankMap.set(id, cur);
+    }
+    const ranking = [...rankMap.values()].sort((a, b) => b.faturado - a.faturado);
+    const totalGeral = ranking.reduce((s, r) => s + r.faturado, 0);
+    const fmt2 = (n: number) => n.toFixed(2).replace(".", ",");
+    const lines = ["Acomodação;Estadias;Diárias;Faturado;Recebido;ADR;% da receita"];
+    for (const r of ranking) {
+      const adr = r.diarias > 0 ? r.faturado / r.diarias : 0;
+      const part = totalGeral > 0 ? (r.faturado / totalGeral) * 100 : 0;
+      lines.push([`"${r.nome.replace(/"/g, '""')}"`, r.estadias, r.diarias, fmt2(r.faturado), fmt2(r.recebido), fmt2(adr), `${part.toFixed(1).replace(".", ",")}%`].join(";"));
+    }
+    const csv = "\ufeff" + lines.join("\r\n");
+    return new NextResponse(csv, {
+      headers: {
+        "Content-Type": "text/csv; charset=utf-8",
+        "Content-Disposition": 'attachment; filename="relatorio-ranking-acomodacoes-12-meses.csv"',
       },
     });
   }
