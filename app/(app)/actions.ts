@@ -574,39 +574,43 @@ export async function deleteDespesa(formData: FormData) {
 }
 
 // ================= PAGAMENTOS =================
-export async function registrarPagamento(formData: FormData) {
+async function pagamentoCore(formData: FormData): Promise<{ ok?: string; erro?: string }> {
   const { supabase, user } = await getCtx();
-  if (!user) redirect("/login");
+  if (!user) return { erro: "Sessão expirada — faça login novamente." };
   const id = Number(formData.get("id"));
   const valor = parseMoeda(formData.get("valor"));
   const forma_pagamento_id = formData.get("forma_pagamento_id") ? Number(formData.get("forma_pagamento_id")) : null;
   const fazerCheckout = String(formData.get("checkout_junto") || "") === "1";
-  if (!Number.isFinite(id) || valor <= 0) fail(`/reservas/${id}/pagamento`, "Informe um valor maior que zero.");
+  if (!Number.isFinite(id) || valor <= 0) return { erro: "Informe um valor maior que zero." };
 
   const { data: reserva } = await supabase
     .from("reservas")
     .select("id, status, valor_total, valor_pago, acomodacoes(nome)")
     .eq("id", id)
     .maybeSingle();
-  if (!reserva) fail("/reservas", "Reserva não encontrada.");
+  if (!reserva) return { erro: "Reserva não encontrada." };
   const r: any = reserva;
-  if (r.status === "cancelada") fail(`/reservas/${id}/pagamento`, "Reserva cancelada não recebe pagamento.");
+  if (r.status === "cancelada") return { erro: "Reserva cancelada não recebe pagamento." };
 
   const novoPago = Number((Number(r.valor_pago) + valor).toFixed(2));
   const patch: Record<string, unknown> = { valor_pago: novoPago };
   if (forma_pagamento_id) patch.forma_pagamento_id = forma_pagamento_id;
   if (fazerCheckout) {
-    if (r.status !== "checkin") fail(`/reservas/${id}/pagamento`, 'Check-out só pode ser feito de uma hospedagem em andamento ("Hospedado").');
+    if (r.status !== "checkin") return { erro: 'Check-out só pode ser feito de uma hospedagem em andamento ("Hospedado").' };
     patch.status = "checkout";
   }
   const { error } = await supabase.from("reservas").update(patch).eq("id", id);
-  if (error) fail(`/reservas/${id}/pagamento`, errMsg(error));
+  if (error) return { erro: errMsg(error) };
   await audit(supabase, user.id, "pagamento", "reservas", `Reserva #${id}: pagamento de ${fmtMoeda(valor)} registrado${fazerCheckout ? " + check-out realizado" : ""} (pago total: ${fmtMoeda(novoPago)})`);
   revalidatePath("/reservas");
   revalidatePath("/");
   revalidatePath("/financeiro");
   revalidatePath(`/reservas/${id}/pagamento`);
-  ok(`/reservas/${id}/pagamento`, fazerCheckout ? "Pagamento registrado e check-out realizado." : "Pagamento registrado.");
+  return { ok: fazerCheckout ? "Pagamento registrado e check-out realizado." : "Pagamento registrado." };
+}
+
+export async function registrarPagamentoAction(_: unknown, formData: FormData): Promise<{ ok?: string; erro?: string }> {
+  return pagamentoCore(formData);
 }
 
 // ================= ADMINISTRAÇÃO: REDEFINIR SENHA =================

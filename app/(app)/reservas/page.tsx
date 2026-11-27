@@ -75,7 +75,7 @@ export default async function ReservasPage({ searchParams }: { searchParams: { o
         <button className="btn-primary">Filtrar</button>
       </form>
 
-      <div className="card overflow-hidden">
+      <div className="hidden lg:block card overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full min-w-[900px]">
             <thead className="bg-pine-100/50">
@@ -171,6 +171,99 @@ export default async function ReservasPage({ searchParams }: { searchParams: { o
           </table>
           {list.length === 0 && <div className="p-6"><EmptyState title="Nenhuma reserva encontrada" hint="Ajuste os filtros ou crie uma nova reserva." /></div>}
         </div>
+      </div>
+      {/* Cards — telas pequenas */}
+      <div className="grid gap-3 lg:hidden">
+        {list.map((r) => (
+          <div key={r.id} className="card p-4">
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0">
+                <p className="text-[10px] font-semibold uppercase tracking-widest text-pine-600/70">Reserva #{r.id} · {fmtData(r.checkin)} → {fmtData(r.checkout)} · {r.diarias} diária(s)</p>
+                <p className="mt-0.5 font-display text-base font-semibold leading-snug text-pine-950">
+                  {r.clientes?.nome ?? "Cliente avulso"}
+                  {r.precheckin_em && <span className="ml-2 badge bg-brass-400/15 align-middle text-brass-600">pré-check-in ✓</span>}
+                </p>
+                <p className="mt-0.5 text-xs text-pine-700">{r.acomodacoes?.nome}</p>
+              </div>
+              <StatusBadge status={r.status} />
+            </div>
+            <div className="mt-3 grid grid-cols-2 gap-3 border-t border-pine-100 pt-3 text-sm">
+              <div><p className="text-[10px] uppercase tracking-widest text-pine-600/60">Total</p><p className="font-semibold text-pine-950">{fmtMoeda(r.valor_total)}</p></div>
+              <div>
+                <p className="text-[10px] uppercase tracking-widest text-pine-600/60">Pago</p>
+                <p className="font-semibold text-pine-950">{fmtMoeda(r.valor_pago)}</p>
+                {saldoDe(r) > 0.009 && <p className="text-[10px] font-semibold text-red-600">falta {fmtMoeda(saldoDe(r))}</p>}
+              </div>
+            </div>
+            <div className="mt-2 flex justify-end border-t border-pine-100 pt-2">
+                <div className="flex justify-end gap-1.5">
+                  {(r.status === "reservada" || r.status === "checkin") && (
+                    <a
+                      href={`/reservas/${r.id}/pagamento`}
+                      title="Registrar pagamento (baixa parcial ou total + check-out)"
+                      className="rounded-lg border border-emerald-200 p-2 text-emerald-700 transition hover:bg-emerald-50"
+                    >
+                      <Banknote size={16} />
+                    </a>
+                  )}
+                  {(r.status === "reservada" || r.status === "checkin") && (
+                    <a
+                      href={`/frigobar?reserva=${r.id}`}
+                      title="Lançar consumo nesta reserva"
+                      className="rounded-lg border border-pine-100 p-2 text-pine-700 transition hover:border-brass-400/60 hover:text-pine-900"
+                    >
+                      <ShoppingCart size={16} />
+                    </a>
+                  )}
+                  {r.status === "reservada" && (
+                    <form action={setReservaStatus}>
+                      <input type="hidden" name="id" value={r.id} /><input type="hidden" name="status" value="checkin" />
+                      <button title="Fazer check-in" className="rounded-lg border border-emerald-200 p-2 text-emerald-700 transition hover:bg-emerald-50"><ArrowRightToLine size={16} /></button>
+                    </form>
+                  )}
+                  {r.status === "checkin" && (
+                    <form action={setReservaStatus}>
+                      <input type="hidden" name="id" value={r.id} /><input type="hidden" name="status" value="checkout" />
+                      <ConfirmCheckoutButton
+                        saldo={saldoDe(r)}
+                        title={saldoDe(r) > 0.009 ? "Check-out com saldo pendente…" : "Fazer check-out"}
+                        className={`rounded-lg border p-2 transition ${saldoDe(r) > 0.009 ? "border-amber-300 text-amber-700 hover:bg-amber-50" : "border-sky-200 text-sky-700 hover:bg-sky-50"}`}
+                      >
+                        <ArrowLeftToLine size={16} />
+                      </ConfirmCheckoutButton>
+                    </form>
+                  )}
+                  {wppDe(r) && (
+                    <a
+                      href={wppDe(r)!}
+                      target="_blank"
+                      rel="noreferrer"
+                      title="Enviar WhatsApp (confirmação / lembrete / agradecimento)"
+                      className="rounded-lg border border-emerald-200 p-2 text-emerald-700 transition hover:bg-emerald-50"
+                    >
+                      <MessageCircle size={16} />
+                    </a>
+                  )}
+                  <a
+                    href={`/recibo/${r.id}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    title="Recibo de hospedagem (imprimir)"
+                    className="rounded-lg border border-pine-100 p-2 text-pine-700 transition hover:border-brass-400/60 hover:text-pine-900"
+                  >
+                    <Printer size={16} />
+                  </a>
+                  {(r.status === "reservada" || r.status === "checkin") && (
+                    <form action={setReservaStatus}>
+                      <input type="hidden" name="id" value={r.id} /><input type="hidden" name="status" value="cancelada" />
+                      <CancelReservaButton className="rounded-lg border border-red-200 p-2 text-red-600 transition hover:bg-red-50" />
+                    </form>
+                  )}
+                </div>
+            </div>
+          </div>
+        ))}
+        {list.length === 0 && <div className="card p-6"><EmptyState title="Nenhuma reserva encontrada" hint="Ajuste os filtros ou crie uma nova reserva." /></div>}
       </div>
     </>
   );

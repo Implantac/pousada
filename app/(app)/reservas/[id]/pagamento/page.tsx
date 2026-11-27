@@ -2,14 +2,13 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { supabaseServer } from "@/lib/supabase/server";
 import { fmtMoeda, fmtData } from "@/lib/utils";
-import { PageHeader, Banner, Field, StatusBadge } from "@/components/ui";
-import SubmitButton from "@/components/SubmitButton";
-import { registrarPagamento } from "../../../actions";
-import { ArrowLeft, BedDouble, User, Wallet, ShoppingCart, Printer, CheckCircle2, AlertCircle } from "lucide-react";
+import { PageHeader, StatusBadge } from "@/components/ui";
+import PagamentoForm from "@/components/PagamentoForm";
+import { ArrowLeft, BedDouble, User, ShoppingCart, Printer, CheckCircle2, AlertCircle } from "lucide-react";
 
 export const dynamic = "force-dynamic";
 
-export default async function PagamentoPage({ params, searchParams }: { params: { id: string }; searchParams: { ok?: string; erro?: string } }) {
+export default async function PagamentoPage({ params }: { params: { id: string } }) {
   const id = Number(params.id);
   if (!Number.isFinite(id)) notFound();
   const supabase = supabaseServer();
@@ -40,8 +39,6 @@ export default async function PagamentoPage({ params, searchParams }: { params: 
         subtitle="Baixa total ou parcial · o saldo considera diárias + consumo do frigobar"
         actions={<Link href="/reservas" className="btn-ghost"><ArrowLeft size={16} /> Voltar às reservas</Link>}
       />
-      <Banner searchParams={searchParams} />
-
       <div className="grid max-w-5xl gap-5 lg:grid-cols-5">
         {/* Resumo da reserva */}
         <section className="card h-fit p-5 lg:col-span-2">
@@ -80,39 +77,14 @@ export default async function PagamentoPage({ params, searchParams }: { params: 
               <p><strong>Reserva cancelada.</strong> Pagamentos não podem ser registrados. Se houver devolução a fazer, trate pelo fluxo de cancelamento e registre a observação na reserva.</p>
             </div>
           ) : (
-            <>
-              <h2 className="flex items-center gap-2 font-display text-base font-semibold text-pine-950"><Wallet size={17} className="text-brass-500" /> Registrar recebimento</h2>
-              <form action={registrarPagamento} className="mt-4 grid gap-4 sm:grid-cols-2">
-                <input type="hidden" name="id" value={r.id} />
-                <Field label="Valor recebido (R$) *">
-                  <input name="valor" required inputMode="decimal" defaultValue={quitada ? "" : saldo.toFixed(2).replace(".", ",")} placeholder="0,00" className="input text-lg font-semibold" />
-                </Field>
-                <Field label="Forma de pagamento">
-                  <select name="forma_pagamento_id" className="input" defaultValue={r.forma_pagamento_id ?? ""}>
-                    <option value="">A definir / não alterar</option>
-                    {(formas || []).map((f: any) => <option key={f.id} value={f.id}>{f.nome}</option>)}
-                  </select>
-                </Field>
-                <div className="sm:col-span-2">
-                  <div className="rounded-xl border border-pine-100 bg-cream px-4 py-3 text-xs text-pine-700">
-                    <p><strong>Dica:</strong> o valor vem preenchido com o saldo total. Para pagamento parcial, digite apenas o que entrou — o restante fica registrado como saldo.</p>
-                    {r.status === "checkin" && (
-                      <label className="mt-2 flex cursor-pointer items-center gap-2 select-none">
-                        <input type="checkbox" name="checkout_junto" value="1" className="h-4 w-4 rounded border-pine-300" />
-                        <span><strong>Fazer check-out junto</strong> — liberar a acomodação após registrar este pagamento</span>
-                      </label>
-                    )}
-                  </div>
-                </div>
-                <div className="flex items-center justify-between gap-3 border-t border-pine-100 pt-4 sm:col-span-2">
-                  <p className="text-[10px] text-pine-600/70">Registro auditado em <strong>Auditoria</strong> com data, hora e usuário.</p>
-                  <SubmitButton label="Registrar pagamento" className="btn-brass" />
-                </div>
-              </form>
-              {quitada && saldo <= 0.009 && (
-                <p className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-emerald-500/10 px-3 py-1 text-[11px] font-semibold text-emerald-700"><CheckCircle2 size={12} /> Esta reserva está quitada. Registrar outro valor só se houver diferença a cobrir.</p>
-              )}
-            </>
+            <PagamentoForm
+              id={r.id}
+              saldoDefault={saldo.toFixed(2).replace(".", ",")}
+              quitada={quitada}
+              status={r.status}
+              formaAtual={r.forma_pagamento_id ?? null}
+              formas={(formas || []) as any[]}
+            />
           )}
         </section>
       </div>
