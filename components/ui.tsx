@@ -73,6 +73,21 @@ export function AtivoBadge({ ativo }: { ativo: boolean }) {
   );
 }
 
+export function SituacaoBadge({ situacao }: { situacao?: string | null }) {
+  const map: Record<string, { label: string; cls: string; dot: string }> = {
+    disponivel: { label: "Disponível", cls: "bg-emerald-100 text-emerald-800", dot: "bg-emerald-500" },
+    limpeza:    { label: "Limpeza",    cls: "bg-amber-100 text-amber-800",     dot: "bg-amber-500" },
+    manutencao: { label: "Manutenção", cls: "bg-red-100 text-red-700",         dot: "bg-red-500" },
+  };
+  const s = map[situacao || "disponivel"] ?? map.disponivel;
+  return (
+    <span className={`badge ${s.cls}`} title="Situação da acomodação">
+      <span className={`h-1.5 w-1.5 rounded-full ${s.dot}`} />
+      {s.label}
+    </span>
+  );
+}
+
 export function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <label className="block">

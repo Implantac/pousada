@@ -1,8 +1,8 @@
 import { supabaseServer } from "@/lib/supabase/server";
 import { fmtMoeda } from "@/lib/utils";
-import { PageHeader, Banner, EmptyState, AtivoBadge, Field } from "@/components/ui";
+import { PageHeader, Banner, EmptyState, AtivoBadge, SituacaoBadge, Field } from "@/components/ui";
 import SubmitButton from "@/components/SubmitButton";
-import { saveAcomodacao, toggleAcomodacao, saveTipoAcomodacao, toggleTipoAcomodacao } from "../actions";
+import { saveAcomodacao, toggleAcomodacao, saveTipoAcomodacao, toggleTipoAcomodacao, setAcomodacaoSituacao } from "../actions";
 import { Pencil, BedDouble, Layers } from "lucide-react";
 
 export const dynamic = "force-dynamic";
@@ -95,6 +95,25 @@ export default async function AcomodacoesPage({ searchParams }: { searchParams: 
                   </div>
                   <p className="mt-3 font-display text-2xl font-semibold text-pine-800">{fmtMoeda(a.valor_diaria)}<span className="text-xs font-normal text-pine-600/60"> /diária</span></p>
                   <p className="mt-1 text-xs text-pine-600/80">Capacidade: {a.capacidade} hóspede(s){a.descricao ? ` · ${a.descricao}` : ""}</p>
+                  <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                    <SituacaoBadge situacao={a.situacao} />
+                    {([["disponivel", "Disp."], ["limpeza", "Limp."], ["manutencao", "Manut."]] as const).map(([s, label]) => {
+                      const active = (a.situacao ?? "disponivel") === s;
+                      const palette = s === "disponivel" ? "border-emerald-500 bg-emerald-600 text-white" : s === "limpeza" ? "border-amber-500 bg-amber-500 text-white" : "border-red-500 bg-red-600 text-white";
+                      return (
+                        <form key={s} action={setAcomodacaoSituacao}>
+                          <input type="hidden" name="id" value={a.id} />
+                          <input type="hidden" name="situacao" value={s} />
+                          <button
+                            title={s === "disponivel" ? "Marcar como disponível" : s === "limpeza" ? "Marcar como em limpeza" : "Marcar como em manutenção"}
+                            className={`rounded-lg border px-2 py-1 text-[10px] font-bold uppercase tracking-wide transition ${active ? palette : "border-pine-100 text-pine-600 hover:bg-pine-100"}`}
+                          >
+                            {label}
+                          </button>
+                        </form>
+                      );
+                    })}
+                  </div>
                   <div className="mt-3 flex items-center justify-between border-t border-pine-100 pt-3">
                     <a href={`/acomodacoes?edit=${a.id}`} className="flex items-center gap-1 text-xs font-semibold text-pine-700 hover:underline"><Pencil size={13} /> Editar</a>
                     <form action={toggleAcomodacao}>

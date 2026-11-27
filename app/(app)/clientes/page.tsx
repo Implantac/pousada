@@ -69,7 +69,7 @@ export default async function ClientesPage({ searchParams }: { searchParams: { o
             <tbody className="divide-y divide-pine-100">
               {(clientes || []).map((c: any) => (
                 <tr key={c.id} className="transition hover:bg-cream">
-                  <td className="td font-medium">{c.nome}</td>
+                  <td className="td font-medium"><a href={`/clientes/${c.id}`} className="text-pine-900 transition hover:text-brass-600 hover:underline" title="Ver perfil e histórico">{c.nome}</a></td>
                   <td className="td text-xs text-pine-700">{c.cpf || "—"}</td>
                   <td className="td text-xs">{c.celular || c.telefone || c.email || "—"}</td>
                   <td className="td text-xs">{fmtData(c.data_nascimento)}</td>

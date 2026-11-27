@@ -4,6 +4,7 @@ import { fmtMoeda, fmtData } from "@/lib/utils";
 import { PageHeader, Banner, StatusBadge, EmptyState } from "@/components/ui";
 import { setReservaStatus } from "../actions";
 import { Plus, ArrowRightToLine, ArrowLeftToLine, Ban } from "lucide-react";
+import ConfirmCheckoutButton from "@/components/ConfirmCheckoutButton";
 
 export const dynamic = "force-dynamic";
 
@@ -21,6 +22,15 @@ export default async function ReservasPage({ searchParams }: { searchParams: { o
 
   const { data: rows, error } = await query;
   let list = (rows || []) as any[];
+  const ids = list.map((r) => r.id);
+  const consumoPorReserva = new Map<number, number>();
+  if (ids.length) {
+    const { data: consumos } = await supabase.from("consumo").select("reserva_id, total").in("reserva_id", ids);
+    for (const x of (consumos || []) as any[]) {
+      consumoPorReserva.set(x.reserva_id, (consumoPorReserva.get(x.reserva_id) || 0) + Number(x.total));
+    }
+  }
+  const saldoDe = (r: any) => Number(r.valor_total) + (consumoPorReserva.get(r.id) || 0) - Number(r.valor_pago);
   if (q) {
     const needle = q.toLowerCase();
     list = list.filter((r) =>
@@ -69,7 +79,10 @@ export default async function ReservasPage({ searchParams }: { searchParams: { o
                   <td className="td whitespace-nowrap">{fmtData(r.checkin)} → {fmtData(r.checkout)}</td>
                   <td className="td">{r.diarias}</td>
                   <td className="td">{fmtMoeda(r.valor_total)}</td>
-                  <td className="td">{fmtMoeda(r.valor_pago)}</td>
+                  <td className="td">
+                    {fmtMoeda(r.valor_pago)}
+                    {saldoDe(r) > 0.009 && <span className="block text-[10px] font-semibold text-red-600">falta {fmtMoeda(saldoDe(r))}</span>}
+                  </td>
                   <td className="td"><StatusBadge status={r.status} /></td>
                   <td className="td">
                     <div className="flex justify-end gap-1.5">
@@ -82,7 +95,13 @@ export default async function ReservasPage({ searchParams }: { searchParams: { o
                       {r.status === "checkin" && (
                         <form action={setReservaStatus}>
                           <input type="hidden" name="id" value={r.id} /><input type="hidden" name="status" value="checkout" />
-                          <button title="Fazer check-out" className="rounded-lg border border-sky-200 p-2 text-sky-700 transition hover:bg-sky-50"><ArrowLeftToLine size={16} /></button>
+                          <ConfirmCheckoutButton
+                            saldo={saldoDe(r)}
+                            title={saldoDe(r) > 0.009 ? "Check-out com saldo pendente…" : "Fazer check-out"}
+                            className={`rounded-lg border p-2 transition ${saldoDe(r) > 0.009 ? "border-amber-300 text-amber-700 hover:bg-amber-50" : "border-sky-200 text-sky-700 hover:bg-sky-50"}`}
+                          >
+                            <ArrowLeftToLine size={16} />
+                          </ConfirmCheckoutButton>
                         </form>
                       )}
                       {(r.status === "reservada" || r.status === "checkin") && (

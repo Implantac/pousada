@@ -1,8 +1,10 @@
 import Link from "next/link";
 import { supabaseServer } from "@/lib/supabase/server";
-import { fmtData, hojeISO } from "@/lib/utils";
+import { fmtData, hojeISO, fmtMoeda } from "@/lib/utils";
 import { PageHeader, EmptyState } from "@/components/ui";
-import { ChevronLeft, ChevronRight, CalendarDays, Users, BedDouble } from "lucide-react";
+import { ChevronLeft, ChevronRight, CalendarDays, Users, BedDouble, ArrowRightToLine, ArrowLeftToLine } from "lucide-react";
+import { setReservaStatus } from "../actions";
+import ConfirmCheckoutButton from "@/components/ConfirmCheckoutButton";
 
 export const dynamic = "force-dynamic";
 
@@ -35,15 +37,34 @@ export default async function MapaPage({ searchParams }: { searchParams: { inici
 
   const days = Array.from({ length: janela }, (_, i) => isoAddDays(inicio, i));
 
-  const [{ data: acomodacoes }, { data: reservas }] = await Promise.all([
-    supabase.from("acomodacoes").select("id, nome, numero, capacidade").eq("ativo", true).order("numero", { ascending: true }),
+  const acomodacoesPromise = (async () => {
+    const withSit = await supabase.from("acomodacoes").select("id, nome, numero, capacidade, situacao").eq("ativo", true).order("numero", { ascending: true });
+    if (!withSit.error) return withSit;
+    // pré-migration 0002: cai no select sem a coluna, sem bloquear a tela
+    return supabase.from("acomodacoes").select("id, nome, numero, capacidade").eq("ativo", true).order("numero", { ascending: true });
+  })();
+  const chegadasPromise = supabase.from("reservas").select("id, acomodacoes(nome), clientes(nome)").eq("status", "reservada").eq("checkin", hoje);
+  const saidasPromise = supabase.from("reservas").select("id, acomodacoes(nome), clientes(nome), valor_total, valor_pago").eq("status", "checkin").eq("checkout", hoje);
+  const [{ data: acomodacoes }, { data: reservas }, { data: chegadas }, { data: saidas }] = await Promise.all([
+    acomodacoesPromise,
     supabase
       .from("reservas")
       .select("id, acomodacao_id, checkin, checkout, status, clientes(nome)")
       .in("status", ["reservada", "checkin"])
       .lt("checkin", fim)
       .gt("checkout", inicio),
+    chegadasPromise,
+    saidasPromise,
   ]);
+
+  const saidaIds = (saidas || []).map((s: any) => s.id);
+  const consumoSaidas = new Map<number, number>();
+  if (saidaIds.length) {
+    const { data: cons } = await supabase.from("consumo").select("reserva_id, total").in("reserva_id", saidaIds);
+    for (const x of (cons || []) as any[]) {
+      consumoSaidas.set(x.reserva_id, (consumoSaidas.get(x.reserva_id) || 0) + Number(x.total));
+    }
+  }
 
   const porAcomodacao = new Map<number, Reserva[]>();
   for (const r of (reservas || []) as any as Reserva[]) {
@@ -103,6 +124,55 @@ export default async function MapaPage({ searchParams }: { searchParams: { inici
         <span className="flex items-center gap-1.5"><span className="h-3 w-6 rounded bg-white ring-1 ring-inset ring-pine-100" /> Livre</span>
       </div>
 
+      {/* Hoje: chegadas e saídas com ação na hora */}
+      <div className="mb-4 grid gap-4 lg:grid-cols-2">
+        <section className="card p-4">
+          <h3 className="flex items-center gap-2 font-display text-base font-semibold text-pine-950">
+            <ArrowRightToLine size={16} className="text-emerald-600" /> Chegadas hoje
+            <span className="badge bg-emerald-100 text-emerald-800">{chegadas?.length ?? 0}</span>
+          </h3>
+          <ul className="mt-2 divide-y divide-pine-100">
+            {(chegadas || []).map((r: any) => (
+              <li key={r.id} className="flex items-center justify-between gap-3 py-2">
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-semibold text-pine-900">{r.clientes?.nome ?? "Cliente avulso"}</p>
+                  <p className="text-xs text-pine-600/70">{r.acomodacoes?.nome}</p>
+                </div>
+                <form action={setReservaStatus}>
+                  <input type="hidden" name="id" value={r.id} /><input type="hidden" name="status" value="checkin" />
+                  <button title="Confirmar check-in" className="flex items-center gap-1.5 rounded-lg border border-emerald-200 px-2.5 py-2 text-[11px] font-bold text-emerald-700 transition hover:bg-emerald-50"><ArrowRightToLine size={14} /> Check-in</button>
+                </form>
+              </li>
+            ))}
+            {(!chegadas || chegadas.length === 0) && <li className="py-3 text-center text-xs text-pine-600/60">Nenhuma chegada pendente hoje.</li>}
+          </ul>
+        </section>
+        <section className="card p-4">
+          <h3 className="flex items-center gap-2 font-display text-base font-semibold text-pine-950">
+            <ArrowLeftToLine size={16} className="text-sky-600" /> Saídas hoje
+            <span className="badge bg-sky-100 text-sky-800">{saidas?.length ?? 0}</span>
+          </h3>
+          <ul className="mt-2 divide-y divide-pine-100">
+            {(saidas || []).map((r: any) => {
+              const saldo = Number(r.valor_total) + (consumoSaidas.get(r.id) || 0) - Number(r.valor_pago);
+              return (
+                <li key={r.id} className="flex items-center justify-between gap-3 py-2">
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-semibold text-pine-900">{r.clientes?.nome ?? "Cliente avulso"}</p>
+                    <p className="text-xs text-pine-600/70">{r.acomodacoes?.nome}{saldo > 0.009 && <span className="ml-2 font-semibold text-red-600">saldo {fmtMoeda(saldo)}</span>}</p>
+                  </div>
+                  <form action={setReservaStatus}>
+                    <input type="hidden" name="id" value={r.id} /><input type="hidden" name="status" value="checkout" />
+                    <ConfirmCheckoutButton saldo={saldo} title="Confirmar check-out" className={`flex items-center gap-1.5 rounded-lg border px-2.5 py-2 text-[11px] font-bold transition ${saldo > 0.009 ? "border-amber-300 text-amber-800 hover:bg-amber-50" : "border-sky-200 text-sky-700 hover:bg-sky-50"}`}><ArrowLeftToLine size={14} /> Check-out</ConfirmCheckoutButton>
+                  </form>
+                </li>
+              );
+            })}
+            {(!saidas || saidas.length === 0) && <li className="py-3 text-center text-xs text-pine-600/60">Nenhuma saída pendente hoje.</li>}
+          </ul>
+        </section>
+      </div>
+
       {(!acomodacoes || acomodacoes.length === 0) && <EmptyState title="Nenhuma acomodação ativa" hint="Cadastre acomodações em Acomodações para ver o mapa." />}
 
       {acomodacoes && acomodacoes.length > 0 && (
@@ -133,7 +203,12 @@ export default async function MapaPage({ searchParams }: { searchParams: { inici
                   return (
                     <tr key={ac.id} className="transition hover:bg-cream/60">
                       <td className="sticky left-0 z-10 border-r border-pine-100 bg-white px-4 py-2 align-middle">
-                        <p className="text-[13px] font-semibold text-pine-900">{ac.nome}</p>
+                        <p className="flex items-center gap-2 text-[13px] font-semibold text-pine-900">
+                          {ac.situacao && ac.situacao !== "disponivel" && (
+                            <span title={ac.situacao === "limpeza" ? "Em limpeza" : "Em manutenção"} className={`h-2 w-2 shrink-0 rounded-full ${ac.situacao === "limpeza" ? "bg-amber-500" : "bg-red-500"}`} />
+                          )}
+                          {ac.nome}
+                        </p>
                         <p className="flex items-center gap-1 text-[10px] uppercase tracking-wide text-pine-600/70">
                           <Users size={10} /> cap. {ac.capacidade} {ac.numero ? `· nº ${ac.numero}` : ""}
                         </p>

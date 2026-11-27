@@ -3,7 +3,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@supabase/supabase-js";
 import { supabaseServer } from "@/lib/supabase/server";
-import { diffDias, parseMoeda, parseNum, clampInt, hojeISO } from "@/lib/utils";
+import { diffDias, parseMoeda, parseNum, clampInt, hojeISO, fmtMoeda } from "@/lib/utils";
 
 // ---------- helpers internos (não exportados) ----------
 async function getCtx() {
@@ -175,6 +175,13 @@ export async function saveReserva(formData: FormData) {
 
   const { data: ac } = await supabase.from("acomodacoes").select("nome, valor_diaria").eq("id", acomodacao_id).maybeSingle();
   if (!ac) fail("/reservas/nova", "Acomodação não encontrada.");
+  // situação operacional (migration 0002): só "disponivel" aceita reserva
+  let situacaoAcomo = "disponivel";
+  const sitRes = await supabase.from("acomodacoes").select("situacao").eq("id", acomodacao_id).maybeSingle();
+  if (!sitRes.error && sitRes.data?.situacao) situacaoAcomo = String(sitRes.data.situacao);
+  if (situacaoAcomo !== "disponivel") {
+    fail("/reservas/nova", `Acomodação em ${situacaoAcomo === "limpeza" ? "limpeza" : "manutenção"} — conclua a liberação antes de reservar.`);
+  }
   const valor_total = Number((diarias * Number(ac.valor_diaria)).toFixed(2));
 
   const { error } = await supabase.from("reservas").insert({
@@ -206,6 +213,17 @@ export async function setReservaStatus(formData: FormData) {
     fail("/reservas", `Transição não permitida a partir de "${atual.status}".`);
   }
 
+  // Checkout: trava com saldo pendente (diárias + consumo) salvo confirmação explícita
+  if (status === "checkout" && formData.get("confirm_pendencia") !== "1") {
+    const { data: r } = await supabase.from("reservas").select("valor_total, valor_pago").eq("id", id).maybeSingle();
+    const { data: cons } = await supabase.from("consumo").select("total").eq("reserva_id", id);
+    const consumoTotal = (cons || []).reduce((s: number, x: any) => s + Number(x.total), 0);
+    const saldo = Number(r?.valor_total ?? 0) + consumoTotal - Number(r?.valor_pago ?? 0);
+    if (saldo > 0.009) {
+      fail("/reservas", `Saldo pendente de ${fmtMoeda(saldo)} (diárias + consumo). Confirme o check-out novamente para prosseguir mesmo assim.`);
+    }
+  }
+
   const { error } = await supabase.from("reservas").update({ status }).eq("id", id);
   if (error) fail("/reservas", errMsg(error));
   const rotulo: Record<string, string> = { checkin: "Check-in realizado", checkout: "Check-out realizado", cancelada: "Reserva cancelada" };
@@ -213,6 +231,22 @@ export async function setReservaStatus(formData: FormData) {
   revalidatePath("/reservas");
   revalidatePath("/");
   ok("/reservas", `${rotulo[status]}.`);
+}
+
+export async function setAcomodacaoSituacao(formData: FormData) {
+  const { supabase, user } = await getCtx();
+  if (!user) redirect("/login");
+  const id = Number(formData.get("id"));
+  const situacao = String(formData.get("situacao") || "");
+  if (!["disponivel", "limpeza", "manutencao"].includes(situacao)) fail("/acomodacoes", "Situação inválida.");
+  const { error } = await supabase.from("acomodacoes").update({ situacao }).eq("id", id);
+  if (error) fail("/acomodacoes", "Rode a migration 0002_acomodacao_situacao.sql no Supabase e tente de novo.");
+  const rotulo: Record<string, string> = { disponivel: "Disponível", limpeza: "Limpeza", manutencao: "Manutenção" };
+  await audit(supabase, user.id, "status", "acomodacoes", `Acomodação #${id} → ${rotulo[situacao]}`);
+  revalidatePath("/acomodacoes");
+  revalidatePath("/mapa");
+  revalidatePath("/");
+  ok("/acomodacoes", `Situação da acomodação: ${rotulo[situacao]}.`);
 }
 
 // ================= FRIGOBAR & CONSUMO =================

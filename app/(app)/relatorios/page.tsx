@@ -25,6 +25,49 @@ export default async function RelatoriosPage({ searchParams }: { searchParams: {
   const totalRecebido = list.reduce((s, r) => s + Number(r.valor_pago), 0);
   const totalDiarias = list.reduce((s, r) => s + Number(r.diarias), 0);
 
+  // Ocupação & receita — últimos 12 meses (base: reservas finalizadas)
+  const hoje = hojeISO();
+  const [ty, tm] = hoje.split("-").map(Number);
+  const meses: { key: string; label: string; dias: number }[] = [];
+  for (let i = 11; i >= 0; i--) {
+    const d = new Date(ty, tm - 1 - i, 1);
+    const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+    meses.push({
+      key,
+      label: d.toLocaleDateString("pt-BR", { month: "short", year: "numeric" }).replace(" de ", "/"),
+      dias: new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate(),
+    });
+  }
+  const inicio12 = meses[0].key + "-01";
+  const [{ data: finRows }, { count: acomAtivasCount }] = await Promise.all([
+    supabase.from("reservas").select("checkout, diarias, valor_total, valor_pago").eq("status", "checkout").gte("checkout", inicio12).lte("checkout", hoje),
+    supabase.from("acomodacoes").select("*", { count: "exact", head: true }).eq("ativo", true),
+  ]);
+  const totAcom = acomAtivasCount || 0;
+  const aggMap = new Map(meses.map((m) => [m.key, { reservas: 0, diarias: 0, faturado: 0, recebido: 0 }]));
+  for (const r of (finRows || []) as any[]) {
+    const a = aggMap.get(String(r.checkout).slice(0, 7));
+    if (a) {
+      a.reservas += 1;
+      a.diarias += Number(r.diarias);
+      a.faturado += Number(r.valor_total);
+      a.recebido += Number(r.valor_pago);
+    }
+  }
+  const diaAtual = Number(hoje.slice(8, 10));
+  const linhasMeses = meses.map((m) => {
+    const a = aggMap.get(m.key)!;
+    const baseDias = m.key === hoje.slice(0, 7) ? diaAtual : m.dias;
+    const ocup = totAcom > 0 ? Math.min(100, Math.round((a.diarias / (totAcom * baseDias)) * 100)) : 0;
+    const adr = a.diarias > 0 ? a.faturado / a.diarias : 0;
+    return { ...m, ...a, ocup, adr };
+  });
+  const totais12 = linhasMeses.reduce(
+    (acc, m) => ({ reservas: acc.reservas + m.reservas, diarias: acc.diarias + m.diarias, faturado: acc.faturado + m.faturado, recebido: acc.recebido + m.recebido }),
+    { reservas: 0, diarias: 0, faturado: 0, recebido: 0 }
+  );
+  const adr12 = totais12.diarias > 0 ? totais12.faturado / totais12.diarias : 0;
+
   return (
     <>
       <PageHeader
@@ -83,6 +126,45 @@ export default async function RelatoriosPage({ searchParams }: { searchParams: {
           {list.length === 0 && <div className="p-6"><EmptyState title="Nada no período selecionado" /></div>}
         </div>
       </div>
+
+      {/* Ocupação & receita — últimos 12 meses */}
+      <section className="card mt-6 p-5 print:hidden">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="font-display text-lg font-semibold text-pine-950">Ocupação & receita — últimos 12 meses</h2>
+            <p className="text-[11px] text-pine-600/80">Base: reservas finalizadas · ocupação = diárias vendidas ÷ ({totAcom} acomodações ativas × dias no mês)</p>
+          </div>
+          <a href="/api/relatorio?tipo=ocupacao" className="btn-ghost !px-3 !py-1.5 text-xs"><FileDown size={14} /> Exportar CSV</a>
+        </div>
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[760px]">
+            <thead className="bg-pine-100/50">
+              <tr><th className="th">Mês</th><th className="th">Reservas</th><th className="th">Diárias</th><th className="th">Ocupação</th><th className="th">Faturado</th><th className="th">Recebido</th><th className="th">ADR</th></tr>
+            </thead>
+            <tbody className="divide-y divide-pine-100">
+              {linhasMeses.map((m) => (
+                <tr key={m.key} className="transition hover:bg-cream">
+                  <td className="td font-semibold capitalize text-pine-900">{m.label}</td>
+                  <td className="td">{m.reservas}</td>
+                  <td className="td">{m.diarias}</td>
+                  <td className="td">
+                    <div className="flex items-center gap-2">
+                      <div className="h-2 w-20 overflow-hidden rounded-full bg-pine-100"><div className="h-full rounded-full bg-gradient-to-r from-pine-700 to-brass-400" style={{ width: `${Math.min(100, m.ocup)}%` }} /></div>
+                      <span className="text-xs font-semibold text-pine-800">{m.ocup}%</span>
+                    </div>
+                  </td>
+                  <td className="td">{fmtMoeda(m.faturado)}</td>
+                  <td className="td">{fmtMoeda(m.recebido)}</td>
+                  <td className="td">{fmtMoeda(m.adr)}</td>
+                </tr>
+              ))}
+            </tbody>
+            <tfoot className="bg-pine-100/40 font-semibold text-pine-900">
+              <tr><td className="td">Total 12m</td><td className="td">{totais12.reservas}</td><td className="td">{totais12.diarias}</td><td className="td">—</td><td className="td">{fmtMoeda(totais12.faturado)}</td><td className="td">{fmtMoeda(totais12.recebido)}</td><td className="td">{fmtMoeda(adr12)}</td></tr>
+            </tfoot>
+          </table>
+        </div>
+      </section>
     </>
   );
 }
