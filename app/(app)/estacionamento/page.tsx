@@ -40,7 +40,7 @@ export default async function EstacionamentoPage({ searchParams }: { searchParam
             </thead>
             <tbody className="divide-y divide-pine-100">
               {(vagas || []).map((v: any) => (
-                <tr key={v.id} className="transition hover:bg-cream">
+                <tr key={v.id} className="transition hover:bg-[#F4F8F5]">
                   <td className="td font-semibold text-pine-900">{v.codigo}</td>
                   <td className="td capitalize">{v.tipo}</td>
                   <td className="td">

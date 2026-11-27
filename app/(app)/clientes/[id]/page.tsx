@@ -84,7 +84,7 @@ export default async function ClientePerfilPage({ params }: { params: { id: stri
             </thead>
             <tbody className="divide-y divide-pine-100">
               {((reservas || []) as any[]).slice(0, 20).map((r) => (
-                <tr key={r.id} className="transition hover:bg-cream">
+                <tr key={r.id} className="transition hover:bg-[#F4F8F5]">
                   <td className="td font-semibold text-pine-800">#{r.id}</td>
                   <td className="td whitespace-nowrap">{fmtData(r.checkin)} → {fmtData(r.checkout)}</td>
                   <td className="td">{r.acomodacoes?.nome ?? "—"}</td>

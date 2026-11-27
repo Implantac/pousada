@@ -201,7 +201,7 @@ export default async function MapaPage({ searchParams }: { searchParams: { inici
                 {acomodacoes.map((ac: any) => {
                   const lista = porAcomodacao.get(ac.id);
                   return (
-                    <tr key={ac.id} className="transition hover:bg-cream/60">
+                    <tr key={ac.id} className="transition hover:bg-[#F4F8F5]/60">
                       <td className="sticky left-0 z-10 border-r border-pine-100 bg-white px-4 py-2 align-middle">
                         <p className="flex items-center gap-2 text-[13px] font-semibold text-pine-900">
                           {ac.situacao && ac.situacao !== "disponivel" && (

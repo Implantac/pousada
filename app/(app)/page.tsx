@@ -11,6 +11,15 @@ export const dynamic = "force-dynamic";
 
 export default async function DashboardPage() {
   const supabase = supabaseServer();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  const { data: perfilDash } = user
+    ? await supabase.from("perfis").select("nome").eq("id", user.id).maybeSingle()
+    : { data: null };
+  const primeiroNome = String((perfilDash as any)?.nome || user?.email?.split("@")[0] || "equipe").split(" ")[0];
+  const horaSP = Number(new Date().toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", hour12: false }));
+  const saudacao = horaSP < 12 ? "Bom dia" : horaSP < 18 ? "Boa tarde" : "Boa noite";
   const hoje = hojeISO();
   const [yy, mm] = hoje.split("-").map(Number);
   const mesInicio = `${yy}-${String(mm).padStart(2, "0")}-01`;
@@ -92,7 +101,7 @@ export default async function DashboardPage() {
     <>
       <PageHeader
         title="Painel"
-        subtitle="Visão geral da operação de hoje"
+        subtitle={`${saudacao}, ${primeiroNome} — visão geral da operação de hoje`}
         actions={<Link href="/reservas/nova" className="btn-brass"><Plus size={16} /> Nova reserva</Link>}
       />
 

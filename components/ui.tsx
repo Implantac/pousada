@@ -19,7 +19,7 @@ export function Banner({ searchParams }: { searchParams: { ok?: string; erro?: s
   return (
     <div
       role="status"
-      className={`mb-4 flex items-center gap-2 rounded-xl border px-4 py-2.5 text-sm font-medium ${
+      className={`banner-in mb-4 flex items-center gap-2 rounded-xl border px-4 py-2.5 text-sm font-medium ${
         ok ? "border-emerald-200 bg-emerald-50 text-emerald-800" : "border-red-200 bg-red-50 text-red-800"
       }`}
     >
@@ -31,10 +31,10 @@ export function Banner({ searchParams }: { searchParams: { ok?: string; erro?: s
 
 export function StatCard({ label, value, hint, icon }: { label: string; value: React.ReactNode; hint?: string; icon?: React.ReactNode }) {
   return (
-    <div className="card p-5">
+    <div className="card p-5 transition duration-200 hover:border-[#D5DDD8]">
       <div className="flex items-center justify-between">
         <p className="text-[10px] font-semibold uppercase tracking-[.18em] text-muted">{label}</p>
-        {icon && <div className="rounded-xl bg-[#EEF3EF] p-2 text-[#2A5A4A]">{icon}</div>}
+        {icon && <div className="rounded-xl bg-[#EEF3EF] p-2 text-[#2A5A4A] ring-1 ring-inset ring-[#2A5A4A]/10">{icon}</div>}
       </div>
       <p className="mt-2.5 font-display text-[30px] font-semibold leading-none tracking-[-0.02em] text-ink" style={{ fontFeatureSettings: '"tnum"' }}>{value}</p>
       {hint && <p className="mt-1.5 text-[11px] leading-snug text-muted/90">{hint}</p>}
@@ -42,14 +42,15 @@ export function StatCard({ label, value, hint, icon }: { label: string; value: R
   );
 }
 
-export function EmptyState({ title, hint, icon }: { title: string; hint?: string; icon?: React.ReactNode }) {
+export function EmptyState({ title, hint, icon, action }: { title: string; hint?: string; icon?: React.ReactNode; action?: { href: string; label: string } }) {
   return (
     <div className="rounded-xl border border-dashed border-line bg-[#FBFCFB] px-6 py-10 text-center">
-      <div className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-xl bg-[#EEF3EF] text-[#2A5A4A]">
+      <div className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-xl bg-[#EEF3EF] text-[#2A5A4A] ring-1 ring-inset ring-[#2A5A4A]/10">
         {icon ?? <Inbox size={20} />}
       </div>
       <p className="font-medium text-pine-800">{title}</p>
       {hint && <p className="mt-1 text-sm text-pine-600/70">{hint}</p>}
+      {action && <a href={action.href} className="btn-brass mt-4 !h-9 !px-4 text-xs">{action.label}</a>}
     </div>
   );
 }

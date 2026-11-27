@@ -219,7 +219,7 @@ export default async function RelatoriosPage({ searchParams }: { searchParams: {
             </thead>
             <tbody className="divide-y divide-pine-100">
               {linhasMeses.map((m) => (
-                <tr key={m.key} className="transition hover:bg-cream">
+                <tr key={m.key} className="transition hover:bg-[#F4F8F5]">
                   <td className="td font-semibold capitalize text-pine-900">{m.label}</td>
                   <td className="td">{m.reservas}</td>
                   <td className="td">{m.diarias}</td>
@@ -262,7 +262,7 @@ export default async function RelatoriosPage({ searchParams }: { searchParams: {
                 const part = totais12.faturado > 0 ? Math.round((r.faturado / totais12.faturado) * 100) : 0;
                 const adrRoom = r.diarias > 0 ? r.faturado / r.diarias : 0;
                 return (
-                  <tr key={i} className="transition hover:bg-cream">
+                  <tr key={i} className="transition hover:bg-[#F4F8F5]">
                     <td className="td font-semibold text-pine-800">{i + 1}</td>
                     <td className="td font-medium">{r.nome}</td>
                     <td className="td">{r.estadias}</td>
@@ -343,7 +343,7 @@ export default async function RelatoriosPage({ searchParams }: { searchParams: {
                   {canais.map((c) => {
                     const part = faturadoCanais > 0 ? (c.faturado / faturadoCanais) * 100 : 0;
                     return (
-                      <tr key={c.nome} className="transition hover:bg-cream">
+                      <tr key={c.nome} className="transition hover:bg-[#F4F8F5]">
                         <td className="td font-medium">{c.nome}</td>
                         <td className="td">{c.estadias}</td>
                         <td className="td">{c.diarias}</td>

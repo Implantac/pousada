@@ -94,7 +94,7 @@ export default async function FinanceiroPage({ searchParams }: { searchParams: {
                 <thead className="bg-pine-100/50"><tr><th className="th">Check-out</th><th className="th">Diárias</th><th className="th">Faturado</th><th className="th">Recebido</th><th className="th">Pendente</th></tr></thead>
                 <tbody className="divide-y divide-pine-100">
                   {rows.sort((a, b) => String(a.checkout).localeCompare(String(b.checkout))).map((r, i) => (
-                    <tr key={i} className="hover:bg-cream">
+                    <tr key={i} className="hover:bg-[#F4F8F5]">
                       <td className="td">{String(r.checkout).split("-").reverse().join("/")}</td>
                       <td className="td">{r.diarias}</td>
                       <td className="td">{fmtMoeda(r.valor_total)}</td>
@@ -176,7 +176,7 @@ export default async function FinanceiroPage({ searchParams }: { searchParams: {
               <thead className="bg-pine-100/50"><tr><th className="th">Data</th><th className="th">Categoria</th><th className="th">Descrição</th><th className="th">Valor</th><th className="th w-10"></th></tr></thead>
               <tbody className="divide-y divide-pine-100">
                 {despesasList.map((d: any) => (
-                  <tr key={d.id} className="hover:bg-cream">
+                  <tr key={d.id} className="hover:bg-[#F4F8F5]">
                     <td className="td">{String(d.data).split("-").reverse().join("/")}</td>
                     <td className="td text-xs"><span className="badge bg-pine-100 text-pine-800">{d.categoria}</span></td>
                     <td className="td">{d.descricao}</td>

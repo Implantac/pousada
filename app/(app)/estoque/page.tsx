@@ -73,7 +73,7 @@ export default async function EstoquePage({ searchParams }: { searchParams: { ok
                   {(itens || []).map((i: any) => {
                     const critico = Number(i.quantidade) <= Number(i.minimo);
                     return (
-                      <tr key={i.id} className="transition hover:bg-cream">
+                      <tr key={i.id} className="transition hover:bg-[#F4F8F5]">
                         <td className="td font-medium">{i.nome}</td>
                         <td className="td hidden text-xs md:table-cell">{i.categorias_estoque?.nome ?? "—"}</td>
                         <td className={`td font-semibold ${critico ? "text-red-600" : ""}`}>{i.quantidade} {i.unidade} {critico && <AlertTriangle size={12} className="inline" />}</td>

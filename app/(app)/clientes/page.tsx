@@ -30,7 +30,7 @@ export default async function ClientesPage({ searchParams }: { searchParams: { o
       <PageHeader title="Clientes" subtitle="Cadastro e consulta de hóspedes" />
       <Banner searchParams={searchParams} />
 
-      <details open={Boolean(editando)} className="card group mb-5 p-5">
+      <details id="cadastrar" open={Boolean(editando)} className="card group mb-5 scroll-mt-24 p-5">
         <summary className="flex cursor-pointer list-none items-center gap-2 font-display text-lg font-semibold text-pine-950">
           <UserPlus size={19} className="text-brass-500" />
           {editando ? `Editar cliente — ${e.nome}` : "Cadastrar novo cliente"}
@@ -55,7 +55,7 @@ export default async function ClientesPage({ searchParams }: { searchParams: { o
             </thead>
             <tbody className="divide-y divide-pine-100">
               {(clientes || []).map((c: any) => (
-                <tr key={c.id} className="transition hover:bg-cream">
+                <tr key={c.id} className="transition hover:bg-[#F4F8F5]">
                   <td className="td font-medium"><a href={`/clientes/${c.id}`} className="text-pine-900 transition hover:text-brass-600 hover:underline" title="Ver perfil e histórico">{c.nome}</a></td>
                   <td className="td hidden text-xs text-pine-700 md:table-cell">{c.cpf || "—"}</td>
                   <td className="td text-xs">{c.celular || c.telefone || c.email || "—"}</td>
@@ -77,7 +77,7 @@ export default async function ClientesPage({ searchParams }: { searchParams: { o
               ))}
             </tbody>
           </table>
-          {(!clientes || clientes.length === 0) && <div className="p-6"><EmptyState title="Nenhum cliente encontrado" hint="Cadastre o primeiro hóspede no formulário acima." /></div>}
+          {(!clientes || clientes.length === 0) && <div className="p-6"><EmptyState title="Nenhum cliente encontrado" hint="Cadastre o primeiro hóspede no formulário acima." action={{ href: "#cadastrar", label: "Cadastrar hóspede" }} /></div>}
         </div>
         {pages > 1 && (
           <div className="flex items-center justify-between gap-2 border-t border-line px-4 py-2.5 text-xs text-muted">

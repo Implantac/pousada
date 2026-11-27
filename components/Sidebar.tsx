@@ -46,6 +46,7 @@ export default function Sidebar({ userName, nivel }: { userName: string; nivel: 
     ...g,
     items: g.items.filter((i) => !i.adminOnly || nivel === 1),
   })).filter((g) => g.items.length > 0);
+  const iniciais = userName.trim().split(/\s+/).filter(Boolean).slice(0, 2).map((w) => (w[0] || "").toUpperCase()).join("");
 
   return (
     <aside
@@ -83,17 +84,17 @@ export default function Sidebar({ userName, nivel }: { userName: string; nivel: 
                     href={item.href}
                     title={item.label}
                     aria-current={active ? "page" : undefined}
-                    className={`group relative flex items-center gap-3 rounded-lg px-2.5 py-[7px] text-[13px] font-medium outline-none transition duration-150 lg:px-3 ${
+                    className={`group relative flex flex-col items-center gap-1 rounded-lg px-1 py-2 text-center outline-none transition duration-150 lg:flex-row lg:gap-3 lg:px-3 lg:py-[7px] lg:text-left ${
                       active ? "bg-white/[.09] text-[#F5F3EA]" : "text-[#8FA9A0] hover:bg-white/[.05] hover:text-[#EDEBE0]"
                     }`}
                   >
-                    {active && <span className="absolute left-0 top-1/2 h-5 w-[3px] -translate-y-1/2 rounded-r-full bg-[#D8B84E]" />}
+                    {active && <span className="absolute left-0 top-1/2 h-6 w-[3px] -translate-y-1/2 rounded-r-full bg-[#D8B84E]" />}
                     <Icon
                       size={18}
                       strokeWidth={1.7}
                       className={`shrink-0 transition duration-150 ${active ? "text-[#D8B84E]" : "text-[#6E8B80] group-hover:text-[#D8B84E]"}`}
                     />
-                    <span className="hidden truncate lg:inline">{item.label}</span>
+                    <span className="block w-full truncate text-[8.5px] font-medium leading-tight tracking-wide lg:text-[13px] lg:font-medium lg:tracking-normal">{item.label}</span>
                   </Link>
                 );
               })}
@@ -105,8 +106,12 @@ export default function Sidebar({ userName, nivel }: { userName: string; nivel: 
       {/* User */}
       <div className="mt-4 px-2 lg:px-3">
         <div className="flex items-center gap-3 rounded-xl border border-white/[.06] bg-white/[.05] p-2.5">
-          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#D8B84E]/20 font-display text-[13px] font-bold text-[#E3C566]">
-            {userName.slice(0, 1).toUpperCase()}
+          <div
+            aria-hidden
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full font-display text-[12px] font-bold text-[#241D08] ring-1 ring-inset ring-white/50"
+            style={{ backgroundImage: "linear-gradient(160deg,#E7CD77 0%,#C9A24B 55%,#AE8A38 100%)" }}
+          >
+            {iniciais || "?"}
           </div>
           <div className="hidden min-w-0 lg:block">
             <p className="truncate text-[13px] font-semibold text-[#F5F3EA]">{userName}</p>

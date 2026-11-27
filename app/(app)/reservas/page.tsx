@@ -94,7 +94,7 @@ export default async function ReservasPage({ searchParams }: { searchParams: { o
             </thead>
             <tbody className="divide-y divide-pine-100">
               {list.map((r) => (
-                <tr key={r.id} className="transition hover:bg-cream">
+                <tr key={r.id} className="transition hover:bg-[#F4F8F5]">
                   <td className="td font-semibold text-pine-800">#{r.id}</td>
                   <td className="td">{r.clientes?.nome ?? "Cliente avulso"}{r.precheckin_em && <span className="ml-2 badge bg-brass-400/15 text-brass-600 align-middle" title={`Pré-check-in enviado em ${new Date(r.precheckin_em).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" })}`}>pré-check-in ✓</span>}</td>
                   <td className="td">{r.acomodacoes?.nome}</td>
@@ -176,7 +176,7 @@ export default async function ReservasPage({ searchParams }: { searchParams: { o
               ))}
             </tbody>
           </table>
-          {list.length === 0 && <div className="p-6"><EmptyState title="Nenhuma reserva encontrada" hint="Ajuste os filtros ou crie uma nova reserva." /></div>}
+          {list.length === 0 && <div className="p-6"><EmptyState title="Nenhuma reserva encontrada" hint="Ajuste os filtros ou crie uma nova reserva." action={{ href: "/reservas/nova", label: "Nova reserva" }} /></div>}
         </div>
       </div>
       {/* Cards — telas pequenas */}
@@ -270,7 +270,7 @@ export default async function ReservasPage({ searchParams }: { searchParams: { o
             </div>
           </div>
         ))}
-        {list.length === 0 && <div className="card p-6"><EmptyState title="Nenhuma reserva encontrada" hint="Ajuste os filtros ou crie uma nova reserva." /></div>}
+        {list.length === 0 && <div className="card p-6"><EmptyState title="Nenhuma reserva encontrada" hint="Ajuste os filtros ou crie uma nova reserva." action={{ href: "/reservas/nova", label: "Nova reserva" }} /></div>}
       </div>
       {!q && pages > 1 && (
         <div className="card mt-3 flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 text-xs text-muted">

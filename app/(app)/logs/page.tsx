@@ -59,7 +59,7 @@ export default async function LogsPage({ searchParams }: { searchParams: { acao?
             </thead>
             <tbody className="divide-y divide-pine-100">
               {(logs || []).map((l: any) => (
-                <tr key={l.id} className="transition hover:bg-cream">
+                <tr key={l.id} className="transition hover:bg-[#F4F8F5]">
                   <td className="td whitespace-nowrap text-xs text-pine-700">{new Date(l.created_at).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" })}</td>
                   <td className="td"><span className={`badge ${ACTION_CLS[l.acao] ?? "bg-slate-100 text-slate-700"}`}>{l.acao}</span></td>
                   <td className="td text-xs">{l.tabela}</td>

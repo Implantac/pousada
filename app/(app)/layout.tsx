@@ -37,7 +37,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const hojeFmt = rawHoje.charAt(0).toUpperCase() + rawHoje.slice(1);
 
   return (
-    <div className="flex min-h-screen bg-cream">
+    <div className="flex min-h-screen bg-[#F6F8F7]">
       <Sidebar userName={userName} nivel={nivel} />
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="flex items-center justify-between border-b border-line bg-[#F6F8F7]/85 px-4 py-2.5 backdrop-blur print:hidden lg:px-8">
