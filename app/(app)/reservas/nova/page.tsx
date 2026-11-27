@@ -59,6 +59,19 @@ export default async function NovaReservaPage({ searchParams }: { searchParams: 
           <Field label="Valor pago agora (R$)">
             <input name="valor_pago" inputMode="decimal" placeholder="0,00" className="input" />
           </Field>
+          <Field label="Canal de origem">
+            <select name="canal" className="input" defaultValue="">
+              <option value="">Não informado</option>
+              <option value="Direto">Direto (balcão / site)</option>
+              <option value="WhatsApp">WhatsApp</option>
+              <option value="Telefone">Telefone</option>
+              <option value="Instagram">Instagram</option>
+              <option value="Google">Google</option>
+              <option value="Booking.com">Booking.com</option>
+              <option value="Airbnb">Airbnb</option>
+              <option value="Outro">Outro</option>
+            </select>
+          </Field>
         </div>
         <Field label="Observações">
           <textarea name="observacoes" rows={3} className="input" placeholder="Preferências do hóspede, chegada tardia…" />

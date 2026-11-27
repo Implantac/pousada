@@ -107,6 +107,89 @@ export async function GET(request: NextRequest) {
       },
     });
   }
+  // Modo DRE: CSV do DRE simplificado do período
+  if (p.get("tipo") === "dre") {
+    const de = /^\d{4}-\d{2}-\d{2}$/.test(p.get("de") || "") ? p.get("de")! : new Date(new Date().getFullYear(), new Date().getMonth(), 1).toLocaleDateString("sv-SE");
+    const ate = /^\d{4}-\d{2}-\d{2}$/.test(p.get("ate") || "") ? p.get("ate")! : new Date().toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" });
+    const fmt2 = (n: number) => n.toFixed(2).replace(".", ",");
+    const { data: finR } = await supabase.from("reservas").select("valor_total, valor_pago").eq("status", "checkout").gte("checkout", de).lte("checkout", ate);
+    const { data: cons } = await supabase.from("consumo").select("total").gte("created_at", `${de}T00:00:00`).lte("created_at", `${ate}T23:59:59`);
+    const despesasRes = await supabase.from("despesas").select("categoria, descricao, valor, data").gte("data", de).lte("data", ate).order("data");
+    const receitaHosp = ((finR || []) as any[]).reduce((s, r) => s + Number(r.valor_total), 0);
+    const recebido = ((finR || []) as any[]).reduce((s, r) => s + Number(r.valor_pago), 0);
+    const receitaConsumo = ((cons || []) as any[]).reduce((s, c) => s + Number(c.total), 0);
+    const receitaTotal = receitaHosp + receitaConsumo;
+    const despesas = ((despesasRes.data || []) as any[]);
+    const totalDespesas = despesas.reduce((s, d) => s + Number(d.valor), 0);
+    const porCat = new Map<string, number>();
+    for (const d of despesas) porCat.set(d.categoria, (porCat.get(d.categoria) || 0) + Number(d.valor));
+    const resultado = receitaTotal - totalDespesas;
+    const margem = receitaTotal > 0 ? (resultado / receitaTotal) * 100 : null;
+    const esc = (v: unknown) => {
+      const s = String(v ?? "").replace(/"/g, '""');
+      return /[;"\n]/.test(s) ? `"${s}"` : s;
+    };
+    const lines = [
+      "DRE simplificado;" + de + " a " + ate,
+      "Linha;Valor (R$)",
+      `Receita de hospedagem (faturado);${fmt2(receitaHosp)}`,
+      `Receita de consumos (frigobar/bar);${fmt2(receitaConsumo)}`,
+      `Total de receitas;${fmt2(receitaTotal)}`,
+      `Recebido (entrada de caixa hospedagem);${fmt2(recebido)}`,
+      "",
+      "Despesas por categoria",
+    ];
+    for (const [cat, valor] of [...porCat.entries()].sort((a, b) => b[1] - a[1])) lines.push(`${esc(cat)};${fmt2(valor)}`);
+    lines.push(`Total de despesas;${fmt2(totalDespesas)}`, "", `Resultado operacional;${fmt2(resultado)}`);
+    if (margem !== null) lines.push(`Margem %;${margem.toFixed(1).replace(".", ",")}%`);
+    lines.push("", "Detalhe de despesas;Data;Categoria;Descrição;Valor (R$)");
+    for (const d of despesas) lines.push(`;${String(d.data).split("-").reverse().join("/")};${esc(d.categoria)};${esc(d.descricao)};${fmt2(Number(d.valor))}`);
+    const csv = "\ufeff" + lines.join("\r\n");
+    return new NextResponse(csv, {
+      headers: {
+        "Content-Type": "text/csv; charset=utf-8",
+        "Content-Disposition": `attachment; filename="dre-${de}-a-${ate}.csv"`,
+      },
+    });
+  }
+
+  // Modo canais: CSV de faturamento por canal de origem (12 meses)
+  if (p.get("tipo") === "canais") {
+    const hojeS = new Date().toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" });
+    const inicio12 = new Date(new Date(hojeS + "T00:00:00").getTime() - 365 * 864e5).toLocaleDateString("sv-SE");
+    let res: any = await supabase.from("reservas").select("checkin, created_at, cliente_id, status, canal, valor_total, valor_pago, diarias").gte("created_at", inicio12 + "T00:00:00");
+    let canalOk = !res.error;
+    if (res.error) res = await supabase.from("reservas").select("checkin, created_at, cliente_id, status, valor_total, valor_pago, diarias").gte("created_at", inicio12 + "T00:00:00");
+    const all12 = (res.data || []) as any[];
+    const checkout12 = all12.filter((r) => r.status === "checkout");
+    const canalMap = new Map<string, { estadias: number; diarias: number; faturado: number; recebido: number }>();
+    for (const r of checkout12) {
+      const canal = String(r.canal ?? "").trim() || "Não informado";
+      const cur = canalMap.get(canal) || { estadias: 0, diarias: 0, faturado: 0, recebido: 0 };
+      cur.estadias += 1;
+      cur.diarias += Number(r.diarias);
+      cur.faturado += Number(r.valor_total);
+      cur.recebido += Number(r.valor_pago);
+      canalMap.set(canal, cur);
+    }
+    const totalGeral = [...canalMap.values()].reduce((s, v) => s + v.faturado, 0);
+    const fmt2 = (n: number) => n.toFixed(2).replace(".", ",");
+    const lines = [canalOk ? "Canal;Estadias;Diárias;Faturado;Recebido;ADR;% da receita" : "Canal (coluna canal ausente — migration 0004);Estadias;Diárias;Faturado;Recebido;ADR;% da receita"];
+    for (const [nome, v] of [...canalMap.entries()].sort((a, b) => b[1].faturado - a[1].faturado)) {
+      const adr = v.diarias > 0 ? v.faturado / v.diarias : 0;
+      const part = totalGeral > 0 ? (v.faturado / totalGeral) * 100 : 0;
+      lines.push([`"${nome.replace(/"/g, '""')}"`, v.estadias, v.diarias, fmt2(v.faturado), fmt2(v.recebido), fmt2(adr), `${part.toFixed(1).replace(".", ",")}%`].join(";"));
+    }
+    lines.push(`"Total";${[...canalMap.values()].reduce((s, v) => s + v.estadias, 0)};${[...canalMap.values()].reduce((s, v) => s + v.diarias, 0)};${fmt2(totalGeral)};${fmt2([...canalMap.values()].reduce((s, v) => s + v.recebido, 0))};;`);
+    const csv = "\ufeff" + lines.join("\r\n");
+    return new NextResponse(csv, {
+      headers: {
+        "Content-Type": "text/csv; charset=utf-8",
+        "Content-Disposition": 'attachment; filename="relatorio-canais-12-meses.csv"',
+      },
+    });
+  }
+
   const de = /^\d{4}-\d{2}-\d{2}$/.test(p.get("de") || "") ? p.get("de")! : "1970-01-01";
   const ate = /^\d{4}-\d{2}-\d{2}$/.test(p.get("ate") || "") ? p.get("ate")! : "2999-12-31";
   const status = p.get("status") || "";

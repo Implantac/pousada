@@ -3,7 +3,8 @@ import { notFound } from "next/navigation";
 import { supabaseServer } from "@/lib/supabase/server";
 import { fmtMoeda, fmtData, fmtDataHora, hojeISO } from "@/lib/utils";
 import PrintButton from "@/components/PrintButton";
-import { ArrowLeft, BedDouble } from "lucide-react";
+import { ArrowLeft, BedDouble, Mail, MessageCircle } from "lucide-react";
+import { whatsappLink } from "@/lib/whatsapp";
 
 export const dynamic = "force-dynamic";
 
@@ -33,13 +34,32 @@ export default async function ReciboPage({ params }: { params: { id: string } })
   const saldo = totalGeral - pago;
   const quitada = saldo <= 0.009;
 
+  const padId = String(res.id).padStart(5, "0");
+  const estNome = est.razao_social || "Pousada do Sossego";
+  const textoWpp =
+    `*Recibo de hospedagem — ${estNome}*\n` +
+    `Nº ${padId} · ${fmtData(res.checkin)} → ${fmtData(res.checkout)} (${diarias} diária(s))\n` +
+    `Hóspede: ${res.clientes?.nome ?? "Cliente avulso"}\n` +
+    `Acomodação: ${res.acomodacoes?.nome ?? "—"}\n` +
+    `Total: ${fmtMoeda(totalGeral)} · Pago: ${fmtMoeda(pago)}\n` +
+    (quitada ? "Status: QUITADA. Muito obrigado!" : `Saldo a pagar: ${fmtMoeda(saldo)}`);
+  const textoEmail = textoWpp.replace(/\*/g, "");
+  const mailtoHref = `mailto:${res.clientes?.email ?? ""}?subject=${encodeURIComponent(`Recibo de hospedagem nº ${padId} — ${estNome}`)}&body=${encodeURIComponent(textoEmail)}`;
+  const waReciboUrl = whatsappLink(res.clientes?.celular || res.clientes?.telefone, textoWpp);
+
   return (
     <div className="min-h-screen bg-[#EDEAE1] py-6 print:bg-white print:py-0">
       {/* Barra de ações (não imprime) */}
       <div className="mx-auto mb-4 flex max-w-[820px] flex-wrap items-center justify-between gap-2 px-4 print:hidden">
         <Link href="/reservas" className="btn-ghost"><ArrowLeft size={16} /> Voltar às reservas</Link>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <span className="text-[11px] uppercase tracking-widest text-pine-600/70">Documento para o hóspede</span>
+          {res.clientes?.email && (
+            <a className="btn-ghost !px-3 !py-1.5 text-xs" href={mailtoHref} title={`Enviar para ${res.clientes.email}`}><Mail size={15} /> Enviar por e-mail</a>
+          )}
+          {waReciboUrl && (
+            <a className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-emerald-700" href={waReciboUrl} target="_blank" rel="noreferrer" title="Enviar resumo do recibo pelo WhatsApp"><MessageCircle size={15} /> WhatsApp</a>
+          )}
           <PrintButton />
         </div>
       </div>

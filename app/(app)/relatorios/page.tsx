@@ -85,6 +85,55 @@ export default async function RelatoriosPage({ searchParams }: { searchParams: {
   const ranking = [...rankMap.values()].sort((a, b) => b.faturado - a.faturado);
   const maxFaturado = ranking.reduce((m, r) => Math.max(m, r.faturado), 0);
 
+  // ---- Visão comercial avançada (tolerante à ausência da coluna canal — migration 0004)
+  let all12Res: any = await supabase.from("reservas").select("status, canal, checkin, created_at, cliente_id, valor_total, valor_pago, diarias").gte("created_at", inicio12 + "T00:00:00");
+  const canalDisponivel = !all12Res.error;
+  if (all12Res.error) {
+    all12Res = await supabase.from("reservas").select("status, checkin, created_at, cliente_id, valor_total, valor_pago, diarias").gte("created_at", inicio12 + "T00:00:00");
+  }
+  const all12 = (all12Res.data || []) as any[];
+  const totalCriadas12 = all12.length;
+  const canceladas12 = all12.filter((r) => r.status === "cancelada").length;
+  const taxaCancelamento = totalCriadas12 > 0 ? (canceladas12 / totalCriadas12) * 100 : null;
+  const checkout12 = all12.filter((r) => r.status === "checkout");
+  const ticketMedio = checkout12.length > 0 ? checkout12.reduce((s, r) => s + Number(r.valor_total), 0) / checkout12.length : 0;
+  const leadTimes = checkout12
+    .map((r) => {
+      const c = new Date(r.created_at);
+      const ci = new Date(String(r.checkin) + "T00:00:00");
+      if (isNaN(c.getTime()) || isNaN(ci.getTime())) return null;
+      const d = Math.round((ci.getTime() - c.getTime()) / 864e5);
+      return d >= 0 ? d : null;
+    })
+    .filter((v): v is number => v !== null);
+  const leadTimeMedio = leadTimes.length > 0 ? leadTimes.reduce((s, v) => s + v, 0) / leadTimes.length : null;
+  // recorrência por hóspede (reservas não canceladas nos últimos 12 meses)
+  const freq = new Map<number, number>();
+  for (const r of all12) {
+    if (r.status === "cancelada" || !r.cliente_id) continue;
+    const idn = Number(r.cliente_id);
+    freq.set(idn, (freq.get(idn) || 0) + 1);
+  }
+  const hospedesUnicos = freq.size;
+  const hospedesRecorrentes = [...freq.values()].filter((v) => v >= 2).length;
+  const shareRecorrentes = hospedesUnicos > 0 ? (hospedesRecorrentes / hospedesUnicos) * 100 : null;
+  // canais de origem (reservas finalizadas)
+  const canalMap = new Map<string, { estadias: number; diarias: number; faturado: number; recebido: number }>();
+  for (const r of checkout12) {
+    const canal = String(r.canal ?? "").trim() || "Não informado";
+    const cur = canalMap.get(canal) || { estadias: 0, diarias: 0, faturado: 0, recebido: 0 };
+    cur.estadias += 1;
+    cur.diarias += Number(r.diarias);
+    cur.faturado += Number(r.valor_total);
+    cur.recebido += Number(r.valor_pago);
+    canalMap.set(canal, cur);
+  }
+  const canais = [...canalMap.entries()]
+    .map(([nome, v]) => ({ nome, ...v, adr: v.diarias > 0 ? v.faturado / v.diarias : 0 }))
+    .sort((a, b) => b.faturado - a.faturado);
+  const faturadoCanais = canais.reduce((s, c) => s + c.faturado, 0);
+  const maxCanal = canais.reduce((m, c) => Math.max(m, c.faturado), 0);
+
   return (
     <>
       <PageHeader
@@ -222,6 +271,76 @@ export default async function RelatoriosPage({ searchParams }: { searchParams: {
               {ranking.length === 0 && <tr><td colSpan={7} className="td py-6 text-center text-xs text-pine-600/60">Sem reservas finalizadas nos últimos 12 meses.</td></tr>}
             </tbody>
           </table>
+        </div>
+      </section>
+
+      {/* Visão comercial avançada — últimos 12 meses */}
+      <section className="card mt-6 p-5 print:hidden">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="font-display text-lg font-semibold text-pine-950">Visão comercial — últimos 12 meses</h2>
+            <p className="text-[11px] text-pine-600/80">Ticket médio, antecedência média, cancelamentos, recorrência e canais de origem (reservas não canceladas)</p>
+          </div>
+          <a href="/api/relatorio?tipo=canais" className="btn-ghost !px-3 !py-1.5 text-xs"><FileDown size={14} /> Exportar CSV de canais</a>
+        </div>
+        <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+          <div className="rounded-xl border border-pine-100 bg-cream p-4">
+            <p className="text-[10px] font-semibold uppercase tracking-[.18em] text-pine-600/70">Ticket médio</p>
+            <p className="mt-1 font-display text-2xl font-bold text-pine-950">{fmtMoeda(ticketMedio)}</p>
+            <p className="mt-0.5 text-[10px] text-pine-600/70">por estadia finalizada ({checkout12.length})</p>
+          </div>
+          <div className="rounded-xl border border-pine-100 bg-cream p-4">
+            <p className="text-[10px] font-semibold uppercase tracking-[.18em] text-pine-600/70">Antecedência média</p>
+            <p className="mt-1 font-display text-2xl font-bold text-pine-950">{leadTimeMedio === null ? "—" : `${leadTimeMedio.toFixed(0)} dias`}</p>
+            <p className="mt-0.5 text-[10px] text-pine-600/70">entre a criação e o check-in</p>
+          </div>
+          <div className="rounded-xl border border-pine-100 bg-cream p-4">
+            <p className="text-[10px] font-semibold uppercase tracking-[.18em] text-pine-600/70">Taxa de cancelamento</p>
+            <p className={`mt-1 font-display text-2xl font-bold ${taxaCancelamento !== null && taxaCancelamento > 15 ? "text-red-700" : "text-pine-950"}`}>{taxaCancelamento === null ? "—" : `${taxaCancelamento.toFixed(1).replace(".", ",")}%`}</p>
+            <p className="mt-0.5 text-[10px] text-pine-600/70">{canceladas12} cancelada(s) de {totalCriadas12} criada(s) em 12 meses</p>
+          </div>
+          <div className="rounded-xl border border-pine-100 bg-cream p-4">
+            <p className="text-[10px] font-semibold uppercase tracking-[.18em] text-pine-600/70">Hóspedes recorrentes</p>
+            <p className="mt-1 font-display text-2xl font-bold text-pine-950">{hospedesRecorrentes}<span className="text-base font-semibold text-pine-600"> / {hospedesUnicos}</span></p>
+            <p className="mt-0.5 text-[10px] text-pine-600/70">únicos fidelizados{shareRecorrentes !== null ? ` (${shareRecorrentes.toFixed(0)}%)` : ""}</p>
+          </div>
+        </div>
+
+        {/* Canais de origem */}
+        <div className="mt-4">
+          {!canalDisponivel ? (
+            <p className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-2.5 text-xs text-amber-800">Para ver a distribuição por canal (WhatsApp, Booking, Airbnb…), rode a migration <code>0004_canal.sql</code> no SQL Editor do Supabase e passe a informar o canal nas novas reservas.</p>
+          ) : canais.length === 0 ? (
+            <p className="text-xs text-pine-600/70">Nenhuma reserva finalizada nos últimos 12 meses para distribuir por canal.</p>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[640px]">
+                <thead className="bg-pine-100/50">
+                  <tr><th className="th">Canal</th><th className="th">Estadias</th><th className="th">Diárias</th><th className="th">Faturado</th><th className="th">ADR</th><th className="th">% da receita</th></tr>
+                </thead>
+                <tbody className="divide-y divide-pine-100">
+                  {canais.map((c) => {
+                    const part = faturadoCanais > 0 ? (c.faturado / faturadoCanais) * 100 : 0;
+                    return (
+                      <tr key={c.nome} className="transition hover:bg-cream">
+                        <td className="td font-medium">{c.nome}</td>
+                        <td className="td">{c.estadias}</td>
+                        <td className="td">{c.diarias}</td>
+                        <td className="td font-semibold">{fmtMoeda(c.faturado)}</td>
+                        <td className="td">{fmtMoeda(c.adr)}</td>
+                        <td className="td">
+                          <div className="flex items-center gap-2">
+                            <div className="h-2 w-24 overflow-hidden rounded-full bg-pine-100"><div className="h-full rounded-full bg-gradient-to-r from-pine-700 to-brass-400" style={{ width: `${maxCanal > 0 ? (c.faturado / maxCanal) * 100 : 0}%` }} /></div>
+                            <span className="text-xs font-semibold text-pine-800">{part.toFixed(1).replace(".", ",")}%</span>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
         </div>
       </section>
     </>

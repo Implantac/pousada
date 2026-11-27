@@ -154,6 +154,10 @@ export async function saveReserva(formData: FormData) {
   const forma_pagamento_id = formData.get("forma_pagamento_id") ? Number(formData.get("forma_pagamento_id")) : null;
   const observacoes = String(formData.get("observacoes") || "").trim() || null;
   const valor_pago = parseMoeda(formData.get("valor_pago"));
+  const canal = String(formData.get("canal") || "").trim() || null;
+  // canal de origem (migration 0004): só insere se a coluna existir
+  const canalProbe = await supabase.from("reservas").select("canal").limit(1);
+  const canalDisponivel = !canalProbe.error;
 
   if (!acomodacao_id || !checkin || !checkout) fail("/reservas/nova", "Acomodação, check-in e check-out são obrigatórios.");
   const diarias = diffDias(checkin, checkout);
@@ -187,6 +191,7 @@ export async function saveReserva(formData: FormData) {
   const { error } = await supabase.from("reservas").insert({
     acomodacao_id, cliente_id, checkin, checkout, diarias,
     valor_total, valor_pago, forma_pagamento_id, observacoes,
+    ...(canalDisponivel ? { canal } : {}),
     status: "reservada", created_by: user.id,
   });
   if (error) fail("/reservas/nova", errMsg(error));
@@ -522,4 +527,37 @@ export async function toggleFuncionario(formData: FormData) {
   await audit(supabase, user.id, "status", "perfis", `Funcionário #${id} ${!ativo ? "ativado" : "desativado"}`);
   revalidatePath("/admin");
   ok("/admin", "Funcionário atualizado.");
+}
+
+// ================= DESPESAS (DRE simplificado) =================
+const DESPESA_CATEGORIAS = ["Limpeza", "Manutenção", "Lavanderia", "Alimentação & café da manhã", "Energia / água / internet", "Salários & encargos", "Impostos & taxas", "Marketing & vendas", "Compras gerais", "Outros"];
+
+export async function saveDespesa(formData: FormData) {
+  const { supabase, user } = await getCtx();
+  if (!user) redirect("/login");
+  const data = String(formData.get("data") || "");
+  const categoria = String(formData.get("categoria") || "Outros").trim();
+  const descricao = String(formData.get("descricao") || "").trim();
+  const valor = parseMoeda(formData.get("valor"));
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(data) || !descricao || valor <= 0) {
+    fail("/financeiro", "Despesa: informe data, descrição e valor maior que zero.");
+  }
+  if (!DESPESA_CATEGORIAS.includes(categoria)) fail("/financeiro", "Categoria de despesa inválida.");
+  const { error } = await supabase.from("despesas").insert({ data, categoria, descricao, valor, created_by: user.id });
+  if (error) fail("/financeiro", `Erro ao lançar despesa (a migration 0005_despesas.sql foi aplicada?): ${errMsg(error)}`);
+  await audit(supabase, user.id, "cadastro", "despesas", `Despesa ${categoria}: ${descricao} (${valor})`);
+  revalidatePath("/financeiro");
+  ok("/financeiro", "Despesa lançada.");
+}
+
+export async function deleteDespesa(formData: FormData) {
+  const { supabase, user } = await getCtx();
+  if (!user) redirect("/login");
+  const id = Number(formData.get("id"));
+  if (!Number.isFinite(id)) fail("/financeiro", "Despesa inválida.");
+  const { error } = await supabase.from("despesas").delete().eq("id", id);
+  if (error) fail("/financeiro", `Erro ao excluir despesa: ${errMsg(error)}`);
+  await audit(supabase, user.id, "exclusão", "despesas", `Despesa #${id} excluída`);
+  revalidatePath("/financeiro");
+  ok("/financeiro", "Despesa excluída.");
 }
