@@ -12,6 +12,9 @@ export async function middleware(request: NextRequest) {
   // Health check público para monitoramento/deploy — não expõe dados sensíveis
   if (path === "/api/health") return response;
 
+  // Pré-check-in público (link mágico por reserva) — a própria página/API valida o token
+  if (path.startsWith("/pre-checkin") || path.startsWith("/api/pre-checkin")) return response;
+
   const supabase = createServerClient(url, key, {
     cookies: {
       getAll() {

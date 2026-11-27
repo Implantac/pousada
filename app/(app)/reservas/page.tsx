@@ -16,7 +16,7 @@ export default async function ReservasPage({ searchParams }: { searchParams: { o
 
   let query = supabase
     .from("reservas")
-    .select("id, checkin, checkout, diarias, valor_total, valor_pago, status, observacoes, acomodacoes(nome), clientes(nome, celular, telefone), formas_pagamento(nome)")
+    .select("id, checkin, checkout, diarias, valor_total, valor_pago, status, observacoes, precheckin_token, precheckin_em, acomodacoes(nome), clientes(nome, celular, telefone), formas_pagamento(nome)")
     .order("checkin", { ascending: false })
     .limit(200);
   if (status) query = query.eq("status", status);
@@ -36,7 +36,11 @@ export default async function ReservasPage({ searchParams }: { searchParams: { o
     const cli = r.clientes ?? {};
     const nome = (cli.nome ?? "hóspede").split(" ")[0];
     const tel = cli.celular || cli.telefone;
-    if (r.status === "reservada") return whatsappLink(tel, msgConfirmacaoReserva({ nome, id: r.id, checkin: fmtData(r.checkin), checkout: fmtData(r.checkout), diarias: Number(r.diarias), acomodacao: r.acomodacoes?.nome, total: fmtMoeda(r.valor_total) }));
+    if (r.status === "reservada") {
+      const base = "https://pousada-sossego.vercel.app";
+      const preCheckinUrl = r.precheckin_token ? `${base}/pre-checkin/${r.precheckin_token}` : null;
+      return whatsappLink(tel, msgConfirmacaoReserva({ nome, id: r.id, checkin: fmtData(r.checkin), checkout: fmtData(r.checkout), diarias: Number(r.diarias), acomodacao: r.acomodacoes?.nome, total: fmtMoeda(r.valor_total), preCheckinUrl }));
+    }
     if (r.status === "checkin") return whatsappLink(tel, msgLembreteCheckout({ nome, checkout: fmtData(r.checkout) }));
     if (r.status === "checkout") return whatsappLink(tel, msgAgradecimento({ nome }));
     return null;
@@ -84,7 +88,7 @@ export default async function ReservasPage({ searchParams }: { searchParams: { o
               {list.map((r) => (
                 <tr key={r.id} className="transition hover:bg-cream">
                   <td className="td font-semibold text-pine-800">#{r.id}</td>
-                  <td className="td">{r.clientes?.nome ?? "Cliente avulso"}</td>
+                  <td className="td">{r.clientes?.nome ?? "Cliente avulso"}{r.precheckin_em && <span className="ml-2 badge bg-brass-400/15 text-brass-600 align-middle" title={`Pré-check-in enviado em ${new Date(r.precheckin_em).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" })}`}>pré-check-in ✓</span>}</td>
                   <td className="td">{r.acomodacoes?.nome}</td>
                   <td className="td whitespace-nowrap">{fmtData(r.checkin)} → {fmtData(r.checkout)}</td>
                   <td className="td">{r.diarias}</td>

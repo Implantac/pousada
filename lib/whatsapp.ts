@@ -13,11 +13,12 @@ export function whatsappLink(telefone: string | null | undefined, mensagem: stri
   return `https://wa.me/${d}?text=${encodeURIComponent(mensagem)}`;
 }
 
-export const msgConfirmacaoReserva = (p: { nome: string; id: number; checkin: string; checkout: string; diarias: number; acomodacao?: string | null; total: string }) =>
+export const msgConfirmacaoReserva = (p: { nome: string; id: number; checkin: string; checkout: string; diarias: number; acomodacao?: string | null; total: string; preCheckinUrl?: string | null }) =>
   `Olá, ${p.nome}! Aqui é da *Pousada do Sossego* confirmando sua reserva nº ${p.id}:\n` +
   `📅 Check-in ${p.checkin} · Check-out ${p.checkout} (${p.diarias} ${p.diarias === 1 ? "diária" : "diárias"})\n` +
-  `🛏 ${p.acomodacao ?? "Acomodação a confirmar"} · 💵 ${p.total}\n` +
-  `Qualquer dúvida estou à disposição. Será um prazer receber você!`;
+  `🛏 ${p.acomodacao ?? "Acomodação a confirmar"} · 💵 ${p.total}` +
+  (p.preCheckinUrl ? `\n\n✅ *Pré-check-in rápido* (leva 1 minuto e evita fila na recepção):\n${p.preCheckinUrl}` : ``) +
+  `\n\nQualquer dúvida estou à disposição. Será um prazer receber você!`;
 
 export const msgLembreteCheckout = (p: { nome: string; checkout: string }) =>
   `Olá, ${p.nome}! Esperamos que esteja aproveitando bastante a *Pousada do Sossego*.\n` +
