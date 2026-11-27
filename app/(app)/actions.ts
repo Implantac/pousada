@@ -159,6 +159,20 @@ export async function saveReserva(formData: FormData) {
   const diarias = diffDias(checkin, checkout);
   if (diarias <= 0) fail("/reservas/nova", "Check-out deve ser posterior ao check-in.");
 
+  // Prevenção de reserva duplicada (padrão dos melhores PMS do mercado)
+  const { data: conflitos } = await supabase
+    .from("reservas")
+    .select("id, checkin, checkout, clientes(nome)")
+    .eq("acomodacao_id", acomodacao_id)
+    .in("status", ["reservada", "checkin"])
+    .lt("checkin", checkout)
+    .gt("checkout", checkin)
+    .limit(1);
+  if (conflitos && conflitos.length > 0) {
+    const c: any = conflitos[0];
+    fail("/reservas/nova", `Conflito de datas: reserva #${c.id} (${c.clientes?.nome ?? "hóspede"}, ${c.checkin} → ${c.checkout}) ocupa essa acomodação no período.`);
+  }
+
   const { data: ac } = await supabase.from("acomodacoes").select("nome, valor_diaria").eq("id", acomodacao_id).maybeSingle();
   if (!ac) fail("/reservas/nova", "Acomodação não encontrada.");
   const valor_total = Number((diarias * Number(ac.valor_diaria)).toFixed(2));

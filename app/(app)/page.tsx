@@ -3,15 +3,22 @@ import { supabaseServer } from "@/lib/supabase/server";
 import { fmtMoeda, fmtData, hojeISO } from "@/lib/utils";
 import { PageHeader, StatCard, StatusBadge, EmptyState } from "@/components/ui";
 import { ReceitaDiariaChart } from "@/components/charts";
-import { BedDouble, ArrowRightToLine, ArrowLeftToLine, DoorOpen, Percent, Plus } from "lucide-react";
+import { BedDouble, ArrowRightToLine, ArrowLeftToLine, DoorOpen, Percent, Plus, Banknote, Gauge, TrendingUp } from "lucide-react";
 
 export const dynamic = "force-dynamic";
 
 export default async function DashboardPage() {
   const supabase = supabaseServer();
   const hoje = hojeISO();
+  const [yy, mm] = hoje.split("-").map(Number);
+  const mesInicio = `${yy}-${String(mm).padStart(2, "0")}-01`;
+  const nextM = new Date(yy, mm, 1);
+  const nextMes = `${nextM.getFullYear()}-${String(nextM.getMonth() + 1).padStart(2, "0")}-01`;
+  const prevM = new Date(yy, mm - 2, 1);
+  const prevMes = `${prevM.getFullYear()}-${String(prevM.getMonth() + 1).padStart(2, "0")}-01`;
+  const diasDecorridos = Number(hoje.slice(8, 10));
 
-  const [{ count: totalAcom }, { data: emCasa }, { data: checkins }, { data: checkouts }, { data: ultimas }, { data: revenueRows }] =
+  const [{ count: totalAcom }, { data: emCasa }, { data: checkins }, { data: checkouts }, { data: ultimas }, { data: revenueRows }, { data: mesRows }, { data: prevRows }] =
     await Promise.all([
       supabase.from("acomodacoes").select("*", { count: "exact", head: true }).eq("ativo", true),
       supabase.from("reservas").select("id, acomodacoes(nome), clientes(nome)").eq("status", "checkin"),
@@ -21,11 +28,22 @@ export default async function DashboardPage() {
         .order("created_at", { ascending: false }).limit(6),
       supabase.from("reservas").select("checkout, valor_pago").eq("status", "checkout")
         .gte("checkout", new Date(Date.now() - 13 * 864e5).toLocaleDateString("sv-SE")),
+      supabase.from("reservas").select("valor_total, valor_pago, diarias").eq("status", "checkout")
+        .gte("checkout", mesInicio).lt("checkout", nextMes),
+      supabase.from("reservas").select("valor_pago").eq("status", "checkout")
+        .gte("checkout", prevMes).lt("checkout", mesInicio),
     ]);
 
   const ocupacao = totalAcom ? Math.round(((emCasa?.length ?? 0) / totalAcom) * 100) : 0;
   const receitaHoje = (revenueRows || []).filter((r: any) => r.checkout === hoje).reduce((s: number, r: any) => s + Number(r.valor_pago), 0);
   const receita14 = (revenueRows || []).reduce((s: number, r: any) => s + Number(r.valor_pago), 0);
+  const totDiariasMes = (mesRows || []).reduce((s: number, r: any) => s + Number(r.diarias), 0);
+  const totVendidoMes = (mesRows || []).reduce((s: number, r: any) => s + Number(r.valor_total), 0);
+  const receitaMes = (mesRows || []).reduce((s: number, r: any) => s + Number(r.valor_pago), 0);
+  const receitaMesAnterior = (prevRows || []).reduce((s: number, r: any) => s + Number(r.valor_pago), 0);
+  const adr = totDiariasMes > 0 ? totVendidoMes / totDiariasMes : 0;
+  const revpar = totalAcom ? totVendidoMes / (totalAcom * diasDecorridos) : 0;
+  const deltaMes = receitaMesAnterior > 0 ? Math.round(((receitaMes - receitaMesAnterior) / receitaMesAnterior) * 100) : null;
 
   // gráfico: receita por dia nos últimos 14 dias
   const dayMap = new Map<string, number>();
@@ -53,6 +71,17 @@ export default async function DashboardPage() {
         <StatCard label="Check-outs hoje" value={checkouts?.length ?? 0} hint={fmtData(hoje)} icon={<ArrowLeftToLine size={18} />} />
         <StatCard label="Receita hoje" value={<span className="text-xl">{fmtMoeda(receitaHoje)}</span>} hint="pagamentos finalizados" icon={<DoorOpen size={18} />} />
         <StatCard label="Receita 14d" value={<span className="text-xl">{fmtMoeda(receita14)}</span>} hint="últimos 14 dias" icon={<BedDouble size={18} />} />
+      </div>
+
+      <div className="mt-4 grid gap-3 sm:grid-cols-3 lg:gap-4">
+        <StatCard label="Diária média (ADR · mês)" value={<span className="text-xl">{fmtMoeda(adr)}</span>} hint={`${totDiariasMes} diária(s) · ${fmtMoeda(totVendidoMes)} vendidos`} icon={<Banknote size={18} />} />
+        <StatCard label="RevPAR (mês)" value={<span className="text-xl">{fmtMoeda(revpar)}</span>} hint={`${totalAcom ?? 0} acomodações × ${diasDecorridos} dia(s)`} icon={<Gauge size={18} />} />
+        <StatCard
+          label="Receita no mês"
+          value={<span className="text-xl">{fmtMoeda(receitaMes)}</span>}
+          hint={deltaMes === null ? "sem base de comparação no mês anterior" : `${deltaMes >= 0 ? "▲ +" : "▼ −"}${Math.abs(deltaMes)}% vs mês anterior`}
+          icon={<TrendingUp size={18} />}
+        />
       </div>
 
       <div className="mt-6 grid gap-6 xl:grid-cols-5">
