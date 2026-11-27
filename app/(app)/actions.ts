@@ -35,9 +35,9 @@ const fail = (path: string, msg: string): never => redirect(`${path}?erro=${enco
 const errMsg = (e: unknown) => (e instanceof Error ? e.message : String(e)).slice(0, 180);
 
 // ================= CLIENTES =================
-export async function saveCliente(formData: FormData) {
+async function salvarClienteCore(formData: FormData): Promise<{ ok?: string; erro?: string }> {
   const { supabase, user } = await getCtx();
-  if (!user) redirect("/login");
+  if (!user) return { erro: "Sessão expirada — faça login novamente." };
   const id = String(formData.get("id") || "");
   const payload: Record<string, unknown> = {
     nome: String(formData.get("nome") || "").trim(),
@@ -54,17 +54,22 @@ export async function saveCliente(formData: FormData) {
     cidade: String(formData.get("cidade") || "").trim() || null,
     uf: String(formData.get("uf") || "").trim().toUpperCase() || null,
   };
-  if (!payload.nome) fail("/clientes", "Nome é obrigatório.");
+  if (!payload.nome) return { erro: "Nome é obrigatório." };
   let error;
   if (id) {
     ({ error } = await supabase.from("clientes").update(payload).eq("id", id));
   } else {
     ({ error } = await supabase.from("clientes").insert(payload));
   }
-  if (error) fail("/clientes", `Erro ao salvar cliente: ${errMsg(error)}`);
+  if (error) return { erro: `Erro ao salvar cliente: ${errMsg(error)}` };
   await audit(supabase, user.id, id ? "edição" : "cadastro", "clientes", `Cliente ${id ? "atualizado" : "cadastrado"}: ${payload.nome}`);
   revalidatePath("/clientes");
-  ok("/clientes", id ? "Cliente atualizado." : "Cliente cadastrado.");
+  return { ok: id ? "Cliente atualizado." : "Cliente cadastrado." };
+}
+
+
+export async function salvarClienteAction(_: unknown, formData: FormData): Promise<{ ok?: string; erro?: string }> {
+  return salvarClienteCore(formData);
 }
 
 export async function toggleCliente(formData: FormData) {
@@ -496,17 +501,17 @@ export async function saveLogo(formData: FormData) {
 }
 
 // ================= ADMINISTRAÇÃO (funcionários) =================
-export async function saveFuncionario(formData: FormData) {
+async function salvarFuncionarioCore(formData: FormData): Promise<{ ok?: string; erro?: string }> {
   const { supabase, user } = await requireAdmin();
   const nome = String(formData.get("nome") || "").trim();
   const email = String(formData.get("email") || "").trim().toLowerCase();
   const password = String(formData.get("password") || "");
   const nivel = Number(formData.get("nivel") || 2) === 1 ? 1 : 2;
   if (!nome || !email || password.length < 8) {
-    fail("/admin", "Nome, e-mail e senha (mín. 8 caracteres) são obrigatórios.");
+    return { erro: "Nome, e-mail e senha (mín. 8 caracteres) são obrigatórios." };
   }
   const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  if (!serviceKey) fail("/admin", "SUPABASE_SERVICE_ROLE_KEY não configurada no servidor.");
+  if (!serviceKey) return { erro: "SUPABASE_SERVICE_ROLE_KEY não configurada no servidor." };
 
   const admin = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, serviceKey, {
     auth: { autoRefreshToken: false, persistSession: false },
@@ -514,18 +519,23 @@ export async function saveFuncionario(formData: FormData) {
   const { data: created, error: createErr } = await admin.auth.admin.createUser({
     email, password, email_confirm: true, user_metadata: { nome },
   });
-  if (createErr || !created.user) fail("/admin", `Erro ao criar usuário: ${errMsg(createErr ?? "desconhecido")}`);
+  if (createErr || !created.user) return { erro: `Erro ao criar usuário: ${errMsg(createErr ?? "desconhecido")}` };
 
   const { error: perfErr } = await supabase
     .from("perfis")
     .insert({ id: created.user!.id, nome, email, nivel, ativo: true });
   if (perfErr) {
     await admin.auth.admin.deleteUser(created.user!.id); // rollback
-    fail("/admin", `Erro ao criar perfil: ${errMsg(perfErr)}`);
+    return { erro: `Erro ao criar perfil: ${errMsg(perfErr)}` };
   }
   await audit(supabase, user.id, "cadastro", "perfis", `Funcionário criado: ${nome} (${email})`);
   revalidatePath("/admin");
-  ok("/admin", "Funcionário cadastrado.");
+  return { ok: "Funcionário cadastrado." };
+}
+
+
+export async function salvarFuncionarioAction(_: unknown, formData: FormData): Promise<{ ok?: string; erro?: string }> {
+  return salvarFuncionarioCore(formData);
 }
 
 export async function toggleFuncionario(formData: FormData) {
@@ -543,22 +553,27 @@ export async function toggleFuncionario(formData: FormData) {
 // ================= DESPESAS (DRE simplificado) =================
 const DESPESA_CATEGORIAS = ["Limpeza", "Manutenção", "Lavanderia", "Alimentação & café da manhã", "Energia / água / internet", "Salários & encargos", "Impostos & taxas", "Marketing & vendas", "Compras gerais", "Outros"];
 
-export async function saveDespesa(formData: FormData) {
+async function salvarDespesaCore(formData: FormData): Promise<{ ok?: string; erro?: string }> {
   const { supabase, user } = await getCtx();
-  if (!user) redirect("/login");
+  if (!user) return { erro: "Sessão expirada — faça login novamente." };
   const data = String(formData.get("data") || "");
   const categoria = String(formData.get("categoria") || "Outros").trim();
   const descricao = String(formData.get("descricao") || "").trim();
   const valor = parseMoeda(formData.get("valor"));
   if (!/^\d{4}-\d{2}-\d{2}$/.test(data) || !descricao || valor <= 0) {
-    fail("/financeiro", "Despesa: informe data, descrição e valor maior que zero.");
+    return { erro: "Despesa: informe data, descrição e valor maior que zero." };
   }
-  if (!DESPESA_CATEGORIAS.includes(categoria)) fail("/financeiro", "Categoria de despesa inválida.");
+  if (!DESPESA_CATEGORIAS.includes(categoria)) return { erro: "Categoria de despesa inválida." };
   const { error } = await supabase.from("despesas").insert({ data, categoria, descricao, valor, created_by: user.id });
-  if (error) fail("/financeiro", `Erro ao lançar despesa (a migration 0005_despesas.sql foi aplicada?): ${errMsg(error)}`);
+  if (error) return { erro: `Erro ao lançar despesa (a migration 0005_despesas.sql foi aplicada?): ${errMsg(error)}` };
   await audit(supabase, user.id, "cadastro", "despesas", `Despesa ${categoria}: ${descricao} (${valor})`);
   revalidatePath("/financeiro");
-  ok("/financeiro", "Despesa lançada.");
+  return { ok: "Despesa lançada." };
+}
+
+
+export async function salvarDespesaAction(_: unknown, formData: FormData): Promise<{ ok?: string; erro?: string }> {
+  return salvarDespesaCore(formData);
 }
 
 export async function deleteDespesa(formData: FormData) {

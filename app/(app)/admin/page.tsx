@@ -1,10 +1,10 @@
 import { redirect } from "next/navigation";
 import { supabaseServer } from "@/lib/supabase/server";
-import { PageHeader, Banner, EmptyState, Field } from "@/components/ui";
-import SubmitButton from "@/components/SubmitButton";
-import { saveFuncionario, toggleFuncionario } from "../actions";
+import { PageHeader, Banner, EmptyState } from "@/components/ui";
+import { toggleFuncionario } from "../actions";
 import { ShieldCheck, UserRound, KeyRound } from "lucide-react";
 import ResetPasswordForm from "@/components/ResetPasswordForm";
+import FuncionarioForm from "@/components/FuncionarioForm";
 
 export const dynamic = "force-dynamic";
 
@@ -27,18 +27,7 @@ export default async function AdminPage({ searchParams }: { searchParams: { ok?:
         <div className="card p-5">
           <h2 className="flex items-center gap-2 font-display text-lg font-semibold text-pine-950"><ShieldCheck size={18} className="text-brass-500" /> Novo funcionário</h2>
           <p className="mt-1 text-xs text-pine-600/70">Cria o usuário de acesso (Supabase Auth) e o perfil no sistema.</p>
-          <form action={saveFuncionario} className="mt-4 space-y-3">
-            <Field label="Nome *"><input name="nome" required className="input" placeholder="Maria Silva" /></Field>
-            <Field label="E-mail de acesso *"><input type="email" name="email" required className="input" placeholder="maria@pousadasossego.com.br" /></Field>
-            <Field label="Senha inicial * (mín. 8)"><input type="password" name="password" required minLength={8} className="input" placeholder="••••••••" autoComplete="new-password" /></Field>
-            <Field label="Nível de acesso">
-              <select name="nivel" className="input" defaultValue="2">
-                <option value="2">Operador — acesso operacional</option>
-                <option value="1">Administrador — acesso total</option>
-              </select>
-            </Field>
-            <SubmitButton label="Cadastrar funcionário" className="btn-brass" />
-          </form>
+          <FuncionarioForm />
         </div>
 
         <div className="card overflow-hidden xl:col-span-2">

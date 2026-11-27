@@ -2,7 +2,7 @@ import { supabaseServer } from "@/lib/supabase/server";
 import { fmtMoeda, hojeISO } from "@/lib/utils";
 import { PageHeader, StatCard, EmptyState, Banner } from "@/components/ui";
 import { ReceitaDiariaChart, FormaPagamentoChart } from "@/components/charts";
-import { saveDespesa } from "../actions";
+import DespesaForm from "@/components/DespesaForm";
 import DeleteDespesaButton from "@/components/DeleteDespesaButton";
 import { Wallet, Receipt, PiggyBank, Scale, TrendingUp, TrendingDown, ListChecks, FileDown } from "lucide-react";
 
@@ -169,13 +169,7 @@ export default async function FinanceiroPage({ searchParams }: { searchParams: {
       {/* Despesas do mês — lançamento e lista */}
       <section className="card mt-4 overflow-hidden print:hidden">
         <div className="border-b border-pine-100 px-5 py-3"><h2 className="flex items-center gap-2 font-display text-base font-semibold text-pine-950"><ListChecks size={17} /> Despesas do mês ({despesasList.length})</h2></div>
-        <form action={saveDespesa} className="grid gap-3 border-b border-pine-100 p-4 sm:grid-cols-12">
-          <label className="sm:col-span-2"><span className="label">Data *</span><input type="date" name="data" required defaultValue={hojeISO()} className="input" disabled={!despesasTabelaOk} /></label>
-          <label className="sm:col-span-3"><span className="label">Categoria *</span><select name="categoria" className="input" defaultValue="Outros" disabled={!despesasTabelaOk}>{DESPESA_CATEGORIAS.map((c) => <option key={c} value={c}>{c}</option>)}</select></label>
-          <label className="sm:col-span-3"><span className="label">Descrição *</span><input name="descricao" required placeholder="Ex.: Detergente, taxa de boleto…" className="input" disabled={!despesasTabelaOk} /></label>
-          <label className="sm:col-span-2"><span className="label">Valor (R$) *</span><input name="valor" required inputMode="decimal" placeholder="0,00" className="input" disabled={!despesasTabelaOk} /></label>
-          <div className="flex items-end sm:col-span-2"><button className="btn-brass w-full" disabled={!despesasTabelaOk}>Lançar</button></div>
-        </form>
+        <DespesaForm hoje={hojeISO()} disabled={!despesasTabelaOk} />
         {despesasList.length > 0 && (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[560px]">

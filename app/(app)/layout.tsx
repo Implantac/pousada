@@ -40,7 +40,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     <div className="flex min-h-screen bg-cream">
       <Sidebar userName={userName} nivel={nivel} />
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex items-center justify-between border-b border-pine-100/80 bg-cream/80 px-4 py-3 backdrop-blur lg:px-8">
+        <header className="flex items-center justify-between border-b border-pine-100/80 bg-cream/80 px-4 py-3 backdrop-blur print:hidden lg:px-8">
           <div className="flex min-w-0 flex-1 items-center gap-4">
             <p className="hidden text-xs font-medium uppercase tracking-[.25em] text-pine-600/70 xl:block">
               {hojeFmt}
@@ -53,7 +53,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             </button>
           </form>
         </header>
-        <main className="min-w-0 flex-1 overflow-x-hidden p-4 lg:p-8">{children}</main>
+        <main className="min-w-0 flex-1 overflow-x-hidden p-4 print:p-0 lg:p-8">{children}</main>
       </div>
     </div>
   );

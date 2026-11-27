@@ -175,6 +175,12 @@ export default async function ReciboPage({ params }: { params: { id: string } })
           </div>
         )}
 
+        {/* Assinatura do hóspede */}
+        <div className="mt-12 grid gap-8 sm:grid-cols-2">
+          <div className="border-t border-pine-800 pt-1 text-center text-[11px] text-pine-700">Assinatura do hóspede</div>
+          <div className="border-t border-pine-800 pt-1 text-center text-[11px] text-pine-700">Pousada do Sossego — recebido por</div>
+        </div>
+
         {/* Rodapé */}
         <div className="mt-10 text-center">
           <div className="mx-auto w-56 border-t border-pine-800 pt-1 text-[11px] text-pine-700">{est.razao_social || "Pousada do Sossego"}</div>

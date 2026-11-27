@@ -1,8 +1,8 @@
 import { supabaseServer } from "@/lib/supabase/server";
 import { fmtData } from "@/lib/utils";
-import { PageHeader, Banner, EmptyState, AtivoBadge, Field } from "@/components/ui";
-import SubmitButton from "@/components/SubmitButton";
-import { saveCliente, toggleCliente } from "../actions";
+import { PageHeader, Banner, EmptyState, AtivoBadge } from "@/components/ui";
+import { toggleCliente } from "../actions";
+import ClienteForm from "@/components/ClienteForm";
 import { Pencil, UserPlus, Search } from "lucide-react";
 
 export const dynamic = "force-dynamic";
@@ -30,26 +30,7 @@ export default async function ClientesPage({ searchParams }: { searchParams: { o
           {editando ? `Editar cliente — ${e.nome}` : "Cadastrar novo cliente"}
           <span className="ml-auto text-xs font-normal text-pine-600/60 group-open:hidden">clique para expandir</span>
         </summary>
-        <form action={saveCliente} className="mt-4 grid gap-3 sm:grid-cols-3">
-          {editando && <input type="hidden" name="id" value={e.id} />}
-          <div className="sm:col-span-2"><Field label="Nome *"><input name="nome" required defaultValue={e.nome ?? ""} className="input" /></Field></div>
-          <Field label="CPF"><input name="cpf" defaultValue={e.cpf ?? ""} placeholder="000.000.000-00" className="input" /></Field>
-          <Field label="RG"><input name="rg" defaultValue={e.rg ?? ""} className="input" /></Field>
-          <Field label="Nascimento"><input type="date" name="data_nascimento" defaultValue={e.data_nascimento ?? ""} className="input" /></Field>
-          <Field label="E-mail"><input type="email" name="email" defaultValue={e.email ?? ""} className="input" /></Field>
-          <Field label="Telefone"><input name="telefone" defaultValue={e.telefone ?? ""} className="input" /></Field>
-          <Field label="Celular / WhatsApp"><input name="celular" defaultValue={e.celular ?? ""} className="input" /></Field>
-          <Field label="CEP"><input name="cep" defaultValue={e.cep ?? ""} className="input" /></Field>
-          <div className="sm:col-span-2"><Field label="Endereço"><input name="endereco" defaultValue={e.endereco ?? ""} className="input" /></Field></div>
-          <Field label="Número"><input name="numero" defaultValue={e.numero ?? ""} className="input" /></Field>
-          <Field label="Bairro"><input name="bairro" defaultValue={e.bairro ?? ""} className="input" /></Field>
-          <Field label="Cidade"><input name="cidade" defaultValue={e.cidade ?? ""} className="input" /></Field>
-          <Field label="UF"><input name="uf" maxLength={2} defaultValue={e.uf ?? ""} className="input uppercase" /></Field>
-          <div className="flex items-end gap-2 sm:col-span-3">
-            <SubmitButton label={editando ? "Salvar alterações" : "Cadastrar cliente"} className="btn-brass" />
-            {editando && <a href="/clientes" className="btn-ghost">Cancelar edição</a>}
-          </div>
-        </form>
+        <ClienteForm initial={editando ? e : null} />
       </details>
 
       <form method="get" className="mb-4 flex items-center gap-2">

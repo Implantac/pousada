@@ -29,7 +29,7 @@ export default function Sidebar({ userName, nivel }: { userName: string; nivel: 
   const items = NAV.filter((i) => !i.adminOnly || nivel === 1);
 
   return (
-    <aside className="flex w-[76px] shrink-0 flex-col items-center border-r border-pine-800 bg-pine-950 py-5 lg:w-64 lg:items-stretch lg:px-4">
+    <aside className="flex w-[76px] shrink-0 flex-col items-center border-r border-pine-800 bg-pine-950 py-5 lg:w-64 lg:items-stretch lg:px-4 print:hidden">
       {/* Brand */}
       <div className="mb-8 flex items-center gap-3 px-2">
         <svg viewBox="0 0 100 100" className="h-10 w-10 shrink-0">
