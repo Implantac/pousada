@@ -165,6 +165,7 @@ export default async function RelatoriosPage({ searchParams }: { searchParams: {
 
       <p className="mb-3 text-sm text-pine-700">
         <strong>{list.length}</strong> reserva(s) · <strong>{totalDiarias}</strong> diária(s) · Faturado: <strong>{fmtMoeda(totalFaturado)}</strong> · Recebido: <strong>{fmtMoeda(totalRecebido)}</strong>
+        <span className="mt-0.5 block text-[10px] font-normal text-pine-600/70">Competência desta tela: <strong>data de check-in</strong>. Para o resultado financeiro (receitas & despesas) veja <a href="/financeiro" className="underline underline-offset-2 hover:text-pine-800">Financeiro / DRE</a>, que usa <strong>check-out</strong> como competência.</span>
       </p>
 
       <div className="card overflow-hidden print:shadow-none">

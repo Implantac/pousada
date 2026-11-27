@@ -5,7 +5,7 @@ import { ScrollText } from "lucide-react";
 
 export const dynamic = "force-dynamic";
 
-export default async function LogsPage({ searchParams }: { searchParams: { acao?: string } }) {
+export default async function LogsPage({ searchParams }: { searchParams: { acao?: string; q?: string } }) {
   const supabase = supabaseServer();
   const {
     data: { user },
@@ -14,8 +14,10 @@ export default async function LogsPage({ searchParams }: { searchParams: { acao?
   if (me?.nivel !== 1) redirect("/?erro=" + encodeURIComponent("Área restrita a administradores."));
 
   const acao = (searchParams.acao || "").trim();
+  const q = (searchParams.q || "").trim().replace(/[%,()]/g, " ").slice(0, 80);
   let query = supabase.from("logs").select("*").order("created_at", { ascending: false }).limit(150);
   if (acao) query = query.eq("acao", acao);
+  if (q) query = query.or(`descricao.ilike.%${q}%,tabela.ilike.%${q}%`);
   const { data: logs } = await query;
 
   const ACTION_CLS: Record<string, string> = {
@@ -23,6 +25,8 @@ export default async function LogsPage({ searchParams }: { searchParams: { acao?
     edição: "bg-sky-100 text-sky-800",
     status: "bg-amber-100 text-amber-800",
     exclusão: "bg-red-100 text-red-700",
+    pagamento: "bg-emerald-100 text-emerald-800",
+    pagamentos: "bg-emerald-100 text-emerald-800",
     entrada: "bg-emerald-100 text-emerald-800",
     saida: "bg-red-100 text-red-700",
     vínculo: "bg-violet-100 text-violet-800",
@@ -35,9 +39,10 @@ export default async function LogsPage({ searchParams }: { searchParams: { acao?
         subtitle="Trilha de ações da equipe (quem fez o quê e quando)"
         actions={
           <form method="get" className="flex gap-2">
+            <input name="q" defaultValue={q} placeholder="Buscar na descrição ou tabela…" className="input w-52" />
             <select name="acao" defaultValue={acao} className="input w-auto">
               <option value="">Todas as ações</option>
-              {["cadastro", "edição", "status", "exclusão", "entrada", "saida", "vínculo"].map((a) => <option key={a} value={a}>{a}</option>)}
+              {["cadastro", "edição", "status", "pagamento", "exclusão", "entrada", "saida", "vínculo"].map((a) => <option key={a} value={a}>{a}</option>)}
             </select>
             <button className="btn-primary">Filtrar</button>
           </form>

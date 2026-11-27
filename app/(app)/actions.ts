@@ -229,10 +229,17 @@ export async function setReservaStatus(formData: FormData) {
     }
   }
 
-  const { error } = await supabase.from("reservas").update({ status }).eq("id", id);
+  const motivo = String(formData.get("motivo") || "").trim().slice(0, 300);
+  const patch: Record<string, unknown> = { status };
+  if (status === "cancelada" && motivo) {
+    const { data: cur } = await supabase.from("reservas").select("observacoes").eq("id", id).maybeSingle();
+    const stamp = new Date().toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" });
+    patch.observacoes = [cur?.observacoes, `[Cancelamento ${stamp}] ${motivo}`].filter(Boolean).join("\n");
+  }
+  const { error } = await supabase.from("reservas").update(patch).eq("id", id);
   if (error) fail("/reservas", errMsg(error));
   const rotulo: Record<string, string> = { checkin: "Check-in realizado", checkout: "Check-out realizado", cancelada: "Reserva cancelada" };
-  await audit(supabase, user.id, "status", "reservas", `Reserva #${id}: ${rotulo[status]}`);
+  await audit(supabase, user.id, "status", "reservas", `Reserva #${id}: ${rotulo[status]}${motivo ? ` — motivo: ${motivo}` : ""}`);
   revalidatePath("/reservas");
   revalidatePath("/");
   ok("/reservas", `${rotulo[status]}.`);

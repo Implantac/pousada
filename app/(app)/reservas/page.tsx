@@ -3,9 +3,10 @@ import { supabaseServer } from "@/lib/supabase/server";
 import { fmtMoeda, fmtData } from "@/lib/utils";
 import { PageHeader, Banner, StatusBadge, EmptyState } from "@/components/ui";
 import { setReservaStatus } from "../actions";
-import { Plus, ArrowRightToLine, ArrowLeftToLine, Ban, Printer, MessageCircle, Banknote, ShoppingCart } from "lucide-react";
+import { Plus, ArrowRightToLine, ArrowLeftToLine, Printer, MessageCircle, Banknote, ShoppingCart } from "lucide-react";
 import { whatsappLink, msgConfirmacaoReserva, msgLembreteCheckout, msgAgradecimento } from "@/lib/whatsapp";
 import ConfirmCheckoutButton from "@/components/ConfirmCheckoutButton";
+import CancelReservaButton from "@/components/CancelReservaButton";
 
 export const dynamic = "force-dynamic";
 
@@ -159,7 +160,7 @@ export default async function ReservasPage({ searchParams }: { searchParams: { o
                       {(r.status === "reservada" || r.status === "checkin") && (
                         <form action={setReservaStatus}>
                           <input type="hidden" name="id" value={r.id} /><input type="hidden" name="status" value="cancelada" />
-                          <button title="Cancelar reserva" className="rounded-lg border border-red-200 p-2 text-red-600 transition hover:bg-red-50"><Ban size={16} /></button>
+                          <CancelReservaButton className="rounded-lg border border-red-200 p-2 text-red-600 transition hover:bg-red-50" />
                         </form>
                       )}
                     </div>
