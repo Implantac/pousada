@@ -7,9 +7,10 @@ import { Wine, ShoppingCart, Trash2, Pencil } from "lucide-react";
 
 export const dynamic = "force-dynamic";
 
-export default async function FrigobarPage({ searchParams }: { searchParams: { ok?: string; erro?: string; edit?: string } }) {
+export default async function FrigobarPage({ searchParams }: { searchParams: { ok?: string; erro?: string; edit?: string; reserva?: string } }) {
   const supabase = supabaseServer();
   const editId = Number(searchParams.edit || 0);
+  const preselectReserva = Number(searchParams.reserva || 0);
 
   const [{ data: itens }, { data: reservasAtivas }, { data: consumos }] = await Promise.all([
     supabase.from("itens_frigobar").select("*").order("nome"),
@@ -67,7 +68,7 @@ export default async function FrigobarPage({ searchParams }: { searchParams: { o
           <div className="card p-5">
             <h2 className="flex items-center gap-2 font-display text-lg font-semibold text-pine-950"><ShoppingCart size={18} className="text-brass-500" /> Lançar consumo</h2>
             <form action={addConsumoItem} className="mt-3 grid gap-2 sm:grid-cols-[1fr_1fr_80px_auto]">
-              <select name="reserva_id" required className="input" defaultValue="">
+              <select name="reserva_id" required className="input" defaultValue={preselectReserva > 0 ? String(preselectReserva) : ""}>
                 <option value="" disabled>Reserva (hospedado)…</option>
                 {(reservasAtivas || []).map((r: any) => (
                   <option key={r.id} value={r.id}>#{r.id} — {r.acomodacoes?.nome} ({r.clientes?.nome ?? "avulso"})</option>

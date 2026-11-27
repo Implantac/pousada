@@ -2,6 +2,7 @@ import Link from "next/link";
 import { supabaseServer } from "@/lib/supabase/server";
 import { PageHeader, Banner, Field } from "@/components/ui";
 import SubmitButton from "@/components/SubmitButton";
+import ReservaEstimator from "@/components/ReservaEstimator";
 import { saveReserva } from "../../actions";
 
 import { ArrowLeft } from "lucide-react";
@@ -26,17 +27,17 @@ export default async function NovaReservaPage({ searchParams }: { searchParams: 
       />
       <Banner searchParams={searchParams} />
 
-      <form action={saveReserva} className="card max-w-3xl space-y-4 p-6">
+      <form id="form-nova-reserva" action={saveReserva} className="card max-w-3xl space-y-4 p-6">
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Acomodação *">
-            <select name="acomodacao_id" required className="input" defaultValue="">
+            <select id="acomodacao_id" name="acomodacao_id" required className="input" defaultValue="">
               <option value="" disabled>Selecione…</option>
               {(acomodacoes || []).map((a: any) => (
-                <option key={a.id} value={a.id}>{a.nome} — {Number(a.valor_diaria).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}/diária</option>
+                <option key={a.id} value={a.id} data-valor={a.valor_diaria}>{a.nome} — {Number(a.valor_diaria).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}/diária</option>
               ))}
             </select>
           </Field>
-          <Field label="Hóspede">
+          <Field label={<span>Hóspede <a href="/clientes" target="_blank" rel="noreferrer" className="ml-1 text-[10px] font-semibold text-brass-600 underline-offset-2 hover:underline" title="Abre o cadastro em nova aba — seu formulário aqui fica preservado">+ novo hóspede</a></span>}>
             <select name="cliente_id" className="input" defaultValue="">
               <option value="">Cliente avulso / não cadastrado</option>
               {(clientes || []).map((c: any) => (
@@ -45,10 +46,10 @@ export default async function NovaReservaPage({ searchParams }: { searchParams: 
             </select>
           </Field>
           <Field label="Check-in *">
-            <input type="date" name="checkin" required defaultValue={hojeISO()} className="input" />
+            <input id="checkin" type="date" name="checkin" required defaultValue={hojeISO()} className="input" />
           </Field>
           <Field label="Check-out *">
-            <input type="date" name="checkout" required className="input" />
+            <input id="checkout" type="date" name="checkout" required className="input" />
           </Field>
           <Field label="Forma de pagamento">
             <select name="forma_pagamento_id" className="input" defaultValue="">
@@ -73,6 +74,7 @@ export default async function NovaReservaPage({ searchParams }: { searchParams: 
             </select>
           </Field>
         </div>
+        <ReservaEstimator />
         <Field label="Observações">
           <textarea name="observacoes" rows={3} className="input" placeholder="Preferências do hóspede, chegada tardia…" />
         </Field>

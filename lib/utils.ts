@@ -18,10 +18,18 @@ export const hojeISO = () => new Date().toLocaleDateString("sv-SE", { timeZone: 
 export const diffDias = (a: string, b: string) =>
   Math.round((new Date(b + "T00:00:00").getTime() - new Date(a + "T00:00:00").getTime()) / 86400000);
 
-/** Aceita "1.234,56" ou "1234.56" e devolve número. */
+/** Aceita "1.234,56", "380,00", "380.00", "1.234" e devolve número (vírgula = decimal; ponto único com 3 dígitos = milhar; senão decimal). */
 export const parseMoeda = (v: FormDataEntryValue | null): number => {
   if (!v) return 0;
-  const s = String(v).trim().replace(/\./g, "").replace(",", ".");
+  let s = String(v).trim();
+  if (s.includes(",")) {
+    s = s.replace(/\./g, "").replace(",", ".");
+  } else if ((s.match(/\./g) || []).length > 1) {
+    s = s.replace(/\./g, ""); // múltiplos pontos sem vírgula: separadores de milhar
+  } else {
+    const m = s.match(/^(\d+)\.(\d+)$/);
+    if (m && m[2].length === 3) s = s.replace(".", ""); // "1.234" → 1234 (milhar pt-BR)
+  }
   const n = Number(s);
   return Number.isFinite(n) ? n : 0;
 };

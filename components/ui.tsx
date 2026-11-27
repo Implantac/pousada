@@ -88,7 +88,7 @@ export function SituacaoBadge({ situacao }: { situacao?: string | null }) {
   );
 }
 
-export function Field({ label, children }: { label: string; children: React.ReactNode }) {
+export function Field({ label, children }: { label: React.ReactNode; children: React.ReactNode }) {
   return (
     <label className="block">
       <span className="label">{label}</span>
