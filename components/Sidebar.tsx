@@ -7,76 +7,110 @@ import {
 } from "lucide-react";
 
 type Item = { href: string; label: string; icon: LucideIcon; adminOnly?: boolean };
+type Group = { label: string; items: Item[] };
 
-const NAV: Item[] = [
-  { href: "/",               label: "Painel",          icon: LayoutDashboard },
-  { href: "/mapa",           label: "Mapa",            icon: CalendarDays },
-  { href: "/reservas",       label: "Reservas",        icon: CalendarRange },
-  { href: "/clientes",       label: "Clientes",        icon: Users },
-  { href: "/acomodacoes",    label: "Acomodações",     icon: BedDouble },
-  { href: "/estacionamento", label: "Estacionamento",  icon: Car },
-  { href: "/frigobar",       label: "Frigobar",        icon: Wine },
-  { href: "/estoque",        label: "Estoque",         icon: Boxes },
-  { href: "/financeiro",     label: "Financeiro",      icon: Wallet },
-  { href: "/relatorios",     label: "Relatórios",      icon: FileBarChart2 },
-  { href: "/logs",           label: "Auditoria",       icon: ScrollText, adminOnly: true },
-  { href: "/configuracoes",  label: "Estabelecimento", icon: Settings,   adminOnly: true },
-  { href: "/admin",          label: "Administração",   icon: ShieldCheck, adminOnly: true },
+const GROUPS: Group[] = [
+  {
+    label: "Operação",
+    items: [
+      { href: "/",               label: "Painel",          icon: LayoutDashboard },
+      { href: "/mapa",           label: "Mapa",            icon: CalendarDays },
+      { href: "/reservas",       label: "Reservas",        icon: CalendarRange },
+      { href: "/clientes",       label: "Clientes",        icon: Users },
+      { href: "/acomodacoes",    label: "Acomodações",     icon: BedDouble },
+      { href: "/estacionamento", label: "Estacionamento",  icon: Car },
+      { href: "/frigobar",       label: "Frigobar",        icon: Wine },
+      { href: "/estoque",        label: "Estoque",         icon: Boxes },
+    ],
+  },
+  {
+    label: "Gestão",
+    items: [
+      { href: "/financeiro",     label: "Financeiro",      icon: Wallet },
+      { href: "/relatorios",     label: "Relatórios",      icon: FileBarChart2 },
+    ],
+  },
+  {
+    label: "Sistema",
+    items: [
+      { href: "/logs",           label: "Auditoria",       icon: ScrollText, adminOnly: true },
+      { href: "/configuracoes",  label: "Estabelecimento", icon: Settings,   adminOnly: true },
+      { href: "/admin",          label: "Administração",   icon: ShieldCheck, adminOnly: true },
+    ],
+  },
 ];
 
 export default function Sidebar({ userName, nivel }: { userName: string; nivel: number }) {
   const pathname = usePathname();
-  const items = NAV.filter((i) => !i.adminOnly || nivel === 1);
+  const groups = GROUPS.map((g) => ({
+    ...g,
+    items: g.items.filter((i) => !i.adminOnly || nivel === 1),
+  })).filter((g) => g.items.length > 0);
 
   return (
-    <aside className="flex w-[76px] shrink-0 flex-col items-center border-r border-pine-800 bg-pine-950 py-5 lg:w-64 lg:items-stretch lg:px-4 print:hidden">
+    <aside
+      className="relative flex w-[76px] shrink-0 flex-col overflow-hidden border-r border-black/30 py-4 print:hidden lg:w-64"
+      style={{
+        backgroundImage:
+          "radial-gradient(130% 55% at 50% -12%, rgba(212,175,55,.16), transparent 55%), linear-gradient(180deg,#122B24 0%,#0F2620 55%,#0C1F1A 100%)",
+      }}
+    >
       {/* Brand */}
-      <div className="mb-8 flex items-center gap-3 px-2">
-        <svg viewBox="0 0 100 100" className="h-10 w-10 shrink-0">
-          <rect width="100" height="100" rx="22" fill="#16342B" />
-          <path d="M28 62 L50 26 L72 62" fill="none" stroke="#D4AF37" strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" />
-          <circle cx="50" cy="70" r="4.5" fill="#FAF8F3" />
+      <div className="mb-6 flex items-center gap-3 px-4 lg:px-5">
+        <svg viewBox="0 0 100 100" className="h-9 w-9 shrink-0 drop-shadow">
+          <rect width="100" height="100" rx="24" fill="#1B3A30" />
+          <path d="M28 62 L50 24 L72 62" fill="none" stroke="#D8B84E" strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" />
+          <circle cx="50" cy="70" r="4.5" fill="#F7F5EC" />
         </svg>
-        <div className="hidden lg:block">
-          <p className="font-display text-[17px] font-semibold leading-tight text-cream">Pousada<br />do Sossego</p>
-          <p className="text-[10px] uppercase tracking-[.2em] text-brass-400">Gestão</p>
+        <div className="hidden min-w-0 lg:block">
+          <p className="font-display text-[15px] font-semibold leading-[1.15] tracking-tight text-[#F5F3EA]">Pousada<br />do Sossego</p>
+          <p className="mt-0.5 text-[8.5px] font-semibold uppercase tracking-[.32em] text-[#C9A24B]">Gestão</p>
         </div>
       </div>
 
       {/* Nav */}
-      <nav className="flex flex-1 flex-col gap-1 overflow-y-auto">
-        {items.map((item) => {
-          const active = item.href === "/" ? pathname === "/" : pathname.startsWith(item.href);
-          const Icon = item.icon;
-          return (
-            <Link
-              key={item.href}
-              href={item.href}
-              title={item.label}
-              className={`group relative flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition ${
-                active
-                  ? "bg-pine-800 text-brass-300 shadow-[inset_0_1px_0_rgba(255,255,255,.06)]"
-                  : "text-cream/60 hover:bg-pine-900 hover:text-cream"
-              }`}
-            >
-              <Icon size={19} strokeWidth={1.8} className={active ? "text-brass-400" : "text-cream/50 group-hover:text-brass-300"} />
-              <span className="hidden lg:inline">{item.label}</span>
-              {active && <span className="absolute left-0 top-1/2 hidden h-6 w-[3px] -translate-y-1/2 rounded-r-full bg-brass-400 lg:block" />}
-              {active && <span className="ml-auto hidden h-1.5 w-1.5 rounded-full bg-brass-400 lg:block" />}
-            </Link>
-          );
-        })}
+      <nav className="flex flex-1 flex-col gap-5 overflow-y-auto px-2 lg:px-3">
+        {groups.map((group) => (
+          <div key={group.label}>
+            <p className="mb-1.5 hidden px-3 text-[8.5px] font-semibold uppercase tracking-[.3em] text-[#7E948B] lg:block">{group.label}</p>
+            <div className="space-y-0.5">
+              {group.items.map((item) => {
+                const active = item.href === "/" ? pathname === "/" : pathname.startsWith(item.href);
+                const Icon = item.icon;
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    title={item.label}
+                    aria-current={active ? "page" : undefined}
+                    className={`group relative flex items-center gap-3 rounded-lg px-2.5 py-[7px] text-[13px] font-medium outline-none transition duration-150 lg:px-3 ${
+                      active ? "bg-white/[.09] text-[#F5F3EA]" : "text-[#8FA9A0] hover:bg-white/[.05] hover:text-[#EDEBE0]"
+                    }`}
+                  >
+                    {active && <span className="absolute left-0 top-1/2 h-5 w-[3px] -translate-y-1/2 rounded-r-full bg-[#D8B84E]" />}
+                    <Icon
+                      size={18}
+                      strokeWidth={1.7}
+                      className={`shrink-0 transition duration-150 ${active ? "text-[#D8B84E]" : "text-[#6E8B80] group-hover:text-[#D8B84E]"}`}
+                    />
+                    <span className="hidden truncate lg:inline">{item.label}</span>
+                  </Link>
+                );
+              })}
+            </div>
+          </div>
+        ))}
       </nav>
 
       {/* User */}
-      <div className="mt-4 border-t border-pine-800 px-2 pt-4">
-        <div className="flex items-center gap-3">
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brass-400/15 font-display text-sm font-bold text-brass-400">
+      <div className="mt-4 px-2 lg:px-3">
+        <div className="flex items-center gap-3 rounded-xl border border-white/[.06] bg-white/[.05] p-2.5">
+          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#D8B84E]/20 font-display text-[13px] font-bold text-[#E3C566]">
             {userName.slice(0, 1).toUpperCase()}
           </div>
           <div className="hidden min-w-0 lg:block">
-            <p className="truncate text-sm font-semibold text-cream">{userName}</p>
-            <p className="text-[10px] uppercase tracking-widest text-cream/40">{nivel === 1 ? "Administrador" : "Operador"}</p>
+            <p className="truncate text-[13px] font-semibold text-[#F5F3EA]">{userName}</p>
+            <p className="text-[9px] font-medium uppercase tracking-[.22em] text-[#7E948B]">{nivel === 1 ? "Administrador" : "Operador"}</p>
           </div>
         </div>
       </div>

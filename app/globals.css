@@ -12,12 +12,10 @@ body {
 }
 
 body {
-  background-color: #faf8f3;
-  background-image:
-    radial-gradient(1100px 520px at 85% -10%, rgba(212, 175, 55, 0.09), transparent 60%),
-    radial-gradient(900px 480px at -12% 25%, rgba(31, 70, 57, 0.07), transparent 55%);
+  background-color: #f6f8f7;
+  background-image: radial-gradient(1200px 560px at 82% -12%, rgba(18, 60, 46, 0.055), transparent 55%);
   background-attachment: fixed;
-  color: #12352b;
+  color: #16211c;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
 }
@@ -35,37 +33,37 @@ body {
 
 @layer components {
   .card {
-    @apply rounded-2xl border border-pine-100 bg-white shadow-card transition duration-200;
+    @apply rounded-2xl border border-line bg-white shadow-card transition duration-200;
   }
   .card-hover {
-    @apply card hover:-translate-y-0.5 hover:shadow-[0_2px_4px_rgba(11,31,26,.07),0_16px_36px_-16px_rgba(11,31,26,.35)];
+    @apply card hover:-translate-y-0.5 hover:border-[#D5DDD8] hover:shadow-[0_2px_4px_rgba(17,24,20,.05),0_14px_32px_-18px_rgba(17,24,20,.28)];
   }
   .input {
-    @apply w-full rounded-xl border border-pine-100 bg-white px-3 py-2 text-sm outline-none transition placeholder:text-pine-600/40 focus:border-brass-400 focus:ring-2 focus:ring-brass-400/30;
+    @apply h-10 w-full rounded-[10px] border border-[#E0E6E2] bg-white px-3 text-sm text-ink outline-none transition placeholder:text-muted/50 focus:border-[#173E33] focus:ring-[3px] focus:ring-[#173E33]/10;
   }
   .label {
-    @apply mb-1 block text-[11px] font-semibold uppercase tracking-wider text-pine-600;
+    @apply mb-1.5 block text-[10.5px] font-semibold uppercase tracking-[.08em] text-muted;
   }
   .btn {
     @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition active:scale-[.98];
   }
   .btn-primary {
-    @apply btn bg-pine-800 text-cream shadow-sm hover:bg-pine-700;
+    @apply btn h-10 bg-[#14382E] px-4 text-white shadow-sm hover:bg-[#1B4A3D] focus-visible:ring-2 focus-visible:ring-[#14382E]/30;
   }
   .btn-brass {
-    @apply btn bg-brass-400 font-bold text-pine-950 shadow-sm hover:bg-brass-300 hover:shadow;
+    @apply btn h-10 bg-[#C9A24B] px-4 font-bold text-[#241D08] shadow-sm hover:bg-[#D4AF37];
   }
   .btn-ghost {
-    @apply btn border border-pine-100 bg-white text-pine-800 hover:border-pine-600/30 hover:bg-pine-100/60;
+    @apply btn h-10 border border-line bg-white px-4 text-[#2B3B33] hover:border-[#CBD5CE] hover:bg-[#F2F5F3];
   }
   .btn-danger {
     @apply btn border border-red-200 text-red-700 hover:bg-red-50;
   }
   .th {
-    @apply px-4 py-2.5 text-left text-[11px] font-semibold uppercase tracking-wider text-pine-600;
+    @apply border-b border-line bg-[#FAFBF9] px-4 py-2.5 text-left text-[10px] font-semibold uppercase tracking-[.12em] text-muted;
   }
   .td {
-    @apply px-4 py-2.5 align-middle text-sm;
+    @apply px-4 py-3 align-middle text-sm text-[#2A3730];
   }
   .badge {
     @apply inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold;
@@ -95,9 +93,9 @@ body {
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: #c9d6cd;
+  background: #ccd5cf;
   border-radius: 8px;
-  border: 2px solid #faf8f3;
+  border: 2px solid #f6f8f7;
 }
 ::-webkit-scrollbar-thumb:hover {
   background: #a9bcae;

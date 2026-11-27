@@ -40,9 +40,9 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     <div className="flex min-h-screen bg-cream">
       <Sidebar userName={userName} nivel={nivel} />
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex items-center justify-between border-b border-pine-100/80 bg-cream/80 px-4 py-3 backdrop-blur print:hidden lg:px-8">
+        <header className="flex items-center justify-between border-b border-line bg-[#F6F8F7]/85 px-4 py-2.5 backdrop-blur print:hidden lg:px-8">
           <div className="flex min-w-0 flex-1 items-center gap-4">
-            <p className="hidden text-xs font-medium uppercase tracking-[.25em] text-pine-600/70 xl:block">
+            <p className="hidden text-[10px] font-semibold uppercase tracking-[.28em] text-muted/80 xl:block">
               {hojeFmt}
             </p>
             <BuscaGlobal />

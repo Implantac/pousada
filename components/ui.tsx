@@ -4,8 +4,8 @@ export function PageHeader({ title, subtitle, actions }: { title: string; subtit
   return (
     <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
       <div>
-        <h1 className="font-display text-2xl font-semibold text-pine-950">{title}</h1>
-        {subtitle && <p className="mt-1 text-sm text-pine-600/80">{subtitle}</p>}
+        <h1 className="font-display text-[24px] font-semibold tracking-[-0.02em] text-ink lg:text-[26px]">{title}</h1>
+        {subtitle && <p className="mt-1 text-[13px] text-muted">{subtitle}</p>}
       </div>
       {actions && <div className="flex items-center gap-2">{actions}</div>}
     </div>
@@ -33,19 +33,19 @@ export function StatCard({ label, value, hint, icon }: { label: string; value: R
   return (
     <div className="card p-5">
       <div className="flex items-center justify-between">
-        <p className="text-[11px] font-semibold uppercase tracking-[.15em] text-pine-600">{label}</p>
-        {icon && <div className="rounded-xl bg-pine-100 p-2 text-pine-700">{icon}</div>}
+        <p className="text-[10px] font-semibold uppercase tracking-[.18em] text-muted">{label}</p>
+        {icon && <div className="rounded-xl bg-[#EEF3EF] p-2 text-[#2A5A4A]">{icon}</div>}
       </div>
-      <p className="mt-2 font-display text-3xl font-semibold text-pine-950">{value}</p>
-      {hint && <p className="mt-1 text-xs text-pine-600/70">{hint}</p>}
+      <p className="mt-2.5 font-display text-[30px] font-semibold leading-none tracking-[-0.02em] text-ink" style={{ fontFeatureSettings: '"tnum"' }}>{value}</p>
+      {hint && <p className="mt-1.5 text-[11px] leading-snug text-muted/90">{hint}</p>}
     </div>
   );
 }
 
 export function EmptyState({ title, hint, icon }: { title: string; hint?: string; icon?: React.ReactNode }) {
   return (
-    <div className="rounded-xl border border-dashed border-pine-100 px-6 py-10 text-center">
-      <div className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-xl bg-brass-400/15 text-brass-500">
+    <div className="rounded-xl border border-dashed border-line bg-[#FBFCFB] px-6 py-10 text-center">
+      <div className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-xl bg-[#EEF3EF] text-[#2A5A4A]">
         {icon ?? <Inbox size={20} />}
       </div>
       <p className="font-medium text-pine-800">{title}</p>
@@ -56,10 +56,10 @@ export function EmptyState({ title, hint, icon }: { title: string; hint?: string
 
 export function StatusBadge({ status }: { status: string }) {
   const map: Record<string, { label: string; cls: string }> = {
-    reservada: { label: "Reservada",  cls: "bg-sky-100 text-sky-800" },
-    checkin:   { label: "Hospedado",  cls: "bg-emerald-100 text-emerald-800" },
-    checkout:  { label: "Finalizada", cls: "bg-pine-100 text-pine-800" },
-    cancelada: { label: "Cancelada",  cls: "bg-red-100 text-red-700" },
+    reservada: { label: "Reservada",  cls: "bg-sky-50 text-sky-800 ring-1 ring-inset ring-sky-600/15" },
+    checkin:   { label: "Hospedado",  cls: "bg-emerald-50 text-emerald-800 ring-1 ring-inset ring-emerald-600/15" },
+    checkout:  { label: "Finalizada", cls: "bg-[#EEF3EF] text-[#2A5A4A] ring-1 ring-inset ring-[#2A5A4A]/15" },
+    cancelada: { label: "Cancelada",  cls: "bg-red-50 text-red-700 ring-1 ring-inset ring-red-600/15" },
   };
   const s = map[status] ?? { label: status, cls: "bg-slate-100 text-slate-700" };
   return <span className={`badge ${s.cls}`}>{s.label}</span>;
@@ -75,9 +75,9 @@ export function AtivoBadge({ ativo }: { ativo: boolean }) {
 
 export function SituacaoBadge({ situacao }: { situacao?: string | null }) {
   const map: Record<string, { label: string; cls: string; dot: string }> = {
-    disponivel: { label: "Disponível", cls: "bg-emerald-100 text-emerald-800", dot: "bg-emerald-500" },
-    limpeza:    { label: "Limpeza",    cls: "bg-amber-100 text-amber-800",     dot: "bg-amber-500" },
-    manutencao: { label: "Manutenção", cls: "bg-red-100 text-red-700",         dot: "bg-red-500" },
+    disponivel: { label: "Disponível", cls: "bg-emerald-50 text-emerald-800 ring-1 ring-inset ring-emerald-600/15", dot: "bg-emerald-500" },
+    limpeza:    { label: "Limpeza",    cls: "bg-amber-50 text-amber-800 ring-1 ring-inset ring-amber-600/20",   dot: "bg-amber-500" },
+    manutencao: { label: "Manutenção", cls: "bg-red-50 text-red-700 ring-1 ring-inset ring-red-600/15",         dot: "bg-red-500" },
   };
   const s = map[situacao || "disponivel"] ?? map.disponivel;
   return (

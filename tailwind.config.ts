@@ -20,13 +20,17 @@ export default {
           600: "#96761F",
         },
         cream: "#FAF8F3",
+        paper: "#F6F8F7",
+        ink: "#16211C",
+        muted: "#5B6B62",
+        line: "#E4E9E6",
       },
       fontFamily: {
         display: ["var(--font-display)", "Space Grotesk", "system-ui", "sans-serif"],
         sans: ["var(--font-sans)", "Inter", "system-ui", "-apple-system", "sans-serif"],
       },
       boxShadow: {
-        card: "0 1px 2px rgba(11,31,26,.06), 0 8px 24px -12px rgba(11,31,26,.25)",
+        card: "0 1px 2px rgba(17,24,20,.05), 0 1px 3px rgba(17,24,20,.04)",
       },
     },
   },

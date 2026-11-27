@@ -18,12 +18,12 @@ export function ReceitaDiariaChart({ data }: { data: { dia: string; total: numbe
               <stop offset="100%" stopColor="#16342B" />
             </linearGradient>
           </defs>
-          <CartesianGrid strokeDasharray="3 3" stroke="#e7ece8" vertical={false} />
-          <XAxis dataKey="dia" tick={{ fontSize: 11, fill: "#2A5A4A" }} tickLine={false} axisLine={false} />
-          <YAxis tick={{ fontSize: 11, fill: "#2A5A4A" }} tickLine={false} axisLine={false} width={44} />
+          <CartesianGrid strokeDasharray="3 3" stroke="#E9EDEA" vertical={false} />
+          <XAxis dataKey="dia" tick={{ fontSize: 11, fill: "#5B6B62" }} tickLine={false} axisLine={false} />
+          <YAxis tick={{ fontSize: 11, fill: "#5B6B62" }} tickLine={false} axisLine={false} width={44} />
           <Tooltip
             cursor={{ fill: "rgba(212,175,55,.12)" }}
-            contentStyle={{ borderRadius: 12, border: "1px solid #e7ece8", fontSize: 12 }}
+            contentStyle={{ borderRadius: 12, border: "1px solid #E4E9E6", fontSize: 12, boxShadow: "0 4px 16px rgba(17,24,20,.08)" }}
             formatter={(v: number) => [v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" }), "Receita"]}
           />
           <Bar dataKey="total" fill="url(#receitaGrad)" radius={[6, 6, 0, 0]} />
@@ -47,7 +47,7 @@ export function FormaPagamentoChart({ data }: { data: { nome: string; total: num
           </Pie>
           <Legend iconType="circle" iconSize={8} wrapperStyle={{ fontSize: 12 }} />
           <Tooltip
-            contentStyle={{ borderRadius: 12, border: "1px solid #e7ece8", fontSize: 12 }}
+            contentStyle={{ borderRadius: 12, border: "1px solid #E4E9E6", fontSize: 12, boxShadow: "0 4px 16px rgba(17,24,20,.08)" }}
             formatter={(v: number) => [v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" }), "Recebido"]}
           />
         </PieChart>
