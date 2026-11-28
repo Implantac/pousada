@@ -2,8 +2,8 @@ import { cookies } from "next/headers";
 import { createServerClient } from "@supabase/ssr";
 
 /** Cliente Supabase para uso em Server Components / Server Actions (cookies do usuário). */
-export function supabaseServer() {
-  const cookieStore = cookies();
+export async function supabaseServer() {
+  const cookieStore = await cookies();
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL || "http://localhost:54321";
   const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "missing-anon-key";
   return createServerClient(url, key, {

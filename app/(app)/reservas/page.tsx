@@ -10,8 +10,11 @@ import CancelReservaButton from "@/components/CancelReservaButton";
 
 export const dynamic = "force-dynamic";
 
-export default async function ReservasPage({ searchParams }: { searchParams: { ok?: string; erro?: string; q?: string; status?: string; page?: string } }) {
-  const supabase = supabaseServer();
+export default async function ReservasPage(
+  props: { searchParams: Promise<{ ok?: string; erro?: string; q?: string; status?: string; page?: string }> }
+) {
+  const searchParams = await props.searchParams;
+  const supabase = await supabaseServer();
   const q = (searchParams.q || "").trim();
   const status = searchParams.status || "";
   const page = Math.max(1, Number(searchParams.page) || 1);

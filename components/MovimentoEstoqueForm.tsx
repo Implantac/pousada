@@ -1,5 +1,5 @@
 "use client";
-import { useFormState } from "react-dom";
+import { useActionState } from "react";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { movimentarEstoqueAction } from "@/app/(app)/actions";
@@ -11,7 +11,7 @@ type ActionState = { ok?: string; erro?: string };
 export default function MovimentoEstoqueForm({ itens }: { itens: any[] }) {
   const router = useRouter();
   const [formKey, setFormKey] = useState(0);
-  const [state, formAction] = useFormState<ActionState, FormData>(movimentarEstoqueAction as any, {});
+  const [state, formAction] = useActionState<ActionState, FormData>(movimentarEstoqueAction as any, {});
 
   useEffect(() => {
     if (state?.ok) {

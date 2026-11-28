@@ -8,8 +8,9 @@ import { ImageUp } from "lucide-react";
 
 export const dynamic = "force-dynamic";
 
-export default async function ConfiguracoesPage({ searchParams }: { searchParams: { ok?: string; erro?: string } }) {
-  const supabase = supabaseServer();
+export default async function ConfiguracoesPage(props: { searchParams: Promise<{ ok?: string; erro?: string }> }) {
+  const searchParams = await props.searchParams;
+  const supabase = await supabaseServer();
   const {
     data: { user },
   } = await supabase.auth.getUser();

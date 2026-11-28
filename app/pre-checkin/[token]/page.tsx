@@ -8,7 +8,8 @@ export const dynamic = "force-dynamic";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-export default async function PreCheckinPage({ params }: { params: { token: string } }) {
+export default async function PreCheckinPage(props: { params: Promise<{ token: string }> }) {
+  const params = await props.params;
   const token = (params.token || "").trim();
   if (!UUID_RE.test(token)) notFound();
 

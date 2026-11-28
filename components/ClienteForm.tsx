@@ -1,5 +1,5 @@
 "use client";
-import { useFormState } from "react-dom";
+import { useActionState } from "react";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -16,7 +16,7 @@ export default function ClienteForm({ initial }: { initial?: Record<string, any>
   const editando = Boolean(initial?.id);
   const e = initial ?? {};
   const [formKey, setFormKey] = useState(0);
-  const [state, formAction] = useFormState<ActionState, FormData>(salvarClienteAction as any, {});
+  const [state, formAction] = useActionState<ActionState, FormData>(salvarClienteAction as any, {});
 
   useEffect(() => {
     if (state?.ok) {

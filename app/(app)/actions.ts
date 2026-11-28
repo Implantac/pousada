@@ -7,7 +7,7 @@ import { diffDias, parseMoeda, parseNum, clampInt, hojeISO, fmtMoeda } from "@/l
 
 // ---------- helpers internos (não exportados) ----------
 async function getCtx() {
-  const supabase = supabaseServer();
+  const supabase = await supabaseServer();
   const {
     data: { user },
   } = await supabase.auth.getUser();

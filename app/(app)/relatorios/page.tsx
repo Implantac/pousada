@@ -6,8 +6,11 @@ import PrintButton from "@/components/PrintButton";
 
 export const dynamic = "force-dynamic";
 
-export default async function RelatoriosPage({ searchParams }: { searchParams: { ok?: string; erro?: string; de?: string; ate?: string; status?: string } }) {
-  const supabase = supabaseServer();
+export default async function RelatoriosPage(
+  props: { searchParams: Promise<{ ok?: string; erro?: string; de?: string; ate?: string; status?: string }> }
+) {
+  const searchParams = await props.searchParams;
+  const supabase = await supabaseServer();
   const de = /^\d{4}-\d{2}-\d{2}$/.test(searchParams.de || "") ? searchParams.de! : new Date(new Date().getFullYear(), new Date().getMonth(), 1).toLocaleDateString("sv-SE");
   const ate = /^\d{4}-\d{2}-\d{2}$/.test(searchParams.ate || "") ? searchParams.ate! : hojeISO();
   const status = searchParams.status || "";

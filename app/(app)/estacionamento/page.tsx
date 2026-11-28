@@ -6,8 +6,9 @@ import { Car, Link2 } from "lucide-react";
 
 export const dynamic = "force-dynamic";
 
-export default async function EstacionamentoPage({ searchParams }: { searchParams: { ok?: string; erro?: string } }) {
-  const supabase = supabaseServer();
+export default async function EstacionamentoPage(props: { searchParams: Promise<{ ok?: string; erro?: string }> }) {
+  const searchParams = await props.searchParams;
+  const supabase = await supabaseServer();
   const [{ data: vagas }, { data: acomodacoes }] = await Promise.all([
     supabase.from("estacionamento").select("*, acomodacoes(nome)").order("codigo"),
     supabase.from("acomodacoes").select("id, nome").eq("ativo", true).order("numero"),

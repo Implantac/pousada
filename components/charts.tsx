@@ -24,7 +24,7 @@ export function ReceitaDiariaChart({ data }: { data: { dia: string; total: numbe
           <Tooltip
             cursor={{ fill: "rgba(212,175,55,.12)" }}
             contentStyle={{ borderRadius: 12, border: "1px solid #E4E9E6", fontSize: 12, boxShadow: "0 4px 16px rgba(17,24,20,.08)" }}
-            formatter={(v: number) => [v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" }), "Receita"]}
+            formatter={(v: unknown): [string, string] => [Number(Array.isArray(v) ? v[0] : v ?? 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" }), "Receita"]}
           />
           <Bar dataKey="total" fill="url(#receitaGrad)" radius={[6, 6, 0, 0]} />
         </BarChart>
@@ -48,7 +48,7 @@ export function FormaPagamentoChart({ data }: { data: { nome: string; total: num
           <Legend iconType="circle" iconSize={8} wrapperStyle={{ fontSize: 12 }} />
           <Tooltip
             contentStyle={{ borderRadius: 12, border: "1px solid #E4E9E6", fontSize: 12, boxShadow: "0 4px 16px rgba(17,24,20,.08)" }}
-            formatter={(v: number) => [v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" }), "Recebido"]}
+            formatter={(v: unknown): [string, string] => [Number(Array.isArray(v) ? v[0] : v ?? 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" }), "Recebido"]}
           />
         </PieChart>
       </ResponsiveContainer>

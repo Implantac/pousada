@@ -2,7 +2,7 @@
 
 Sistema de gestão hoteleira em produção, reescrito do legado PHP para uma stack moderna:
 
-- **Next.js 14** (App Router, Server Components, Server Actions) + **TypeScript estrito**
+- **Next.js 16** (App Router, Server Components, Server Actions, Turbopack) + **React 19** + **TypeScript estrito**
 - **Supabase** — Postgres + Auth (e-mail/senha) + Row Level Security + Storage
 - **Tailwind CSS** — design system próprio (tema boutique: verde-pinho + latão)
 - **Recharts** — gráficos do Painel, Financeiro e Relatórios
@@ -111,9 +111,11 @@ O service worker registrado em produção (`public/sw.js`) faz cache apenas de �
 1. `git push origin main` — a Vercel builda e promove automaticamente.
 2. Env vars no projeto Vercel: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` (Production).
 3. Supabase → **Authentication → URL Configuration**: defina o **Site URL** para o domínio de produção.
-4. Após deploy: confira `/api/health` (pública, não expõe dados) e o middleware (rotas anônimas redirecionam para `/login`).
+4. Após deploy: confira `/api/health` (pública, não expõe dados) e o proxy (rotas anônimas redirecionam para `/login`).
 
 Fluxo manual: `npm run ci` antes de publicar.
+
+> Migração Next.js 14 → 16 registrada em `docs/migration-next16.md`.
 
 ---
 
@@ -124,7 +126,7 @@ app/
   (app)/                # rotas protegidas (layout com sidebar + guard por auth)
     actions.ts          # Server Actions (com auditoria em logs)
     page.tsx            # Painel
-    reservas/           # lista + nova (NovaReservaForm com useFormState)
+    reservas/           # lista + nova (NovaReservaForm com useActionState)
     clientes/           # lista + perfil [id]
     acomodacoes/ frigobar/ estoque/ estacionamento/
     financeiro/ relatorios/ mapa/ admin/ logs/ configuracoes/
@@ -137,7 +139,7 @@ app/
   pre-checkin/[token]/  # formulário público
   manifest.ts           # PWA manifest
   global-error.tsx      # boundary raiz
-components/             # Sidebar, BuscaGlobal, ui.tsx, formulários (useFormState)
+components/             # Sidebar, BuscaGlobal, ui.tsx, formulários (useActionState)
 lib/                    # supabase server/browser, utils (moeda/data), whatsapp
 public/icons/           # ícones any/maskable/apple para PWA
 supabase/migrations/    # schema + RLS + buckets/policies + seeds
@@ -150,7 +152,7 @@ supabase/migrations/    # schema + RLS + buckets/policies + seeds
 
 - **Sem migração de schema pela aplicação.** Alterações de banco passam por `supabase/migrations/` e são aplicadas manualmente no SQL Editor (ou `supabase db push`) com backup antes.
 - **Auditoria primeiro** — toda mutação que importa para o negócio grava em `logs`.
-- **Formulários não destroem dados digitados** — padrões `useFormState` + `key` reset somente após sucesso.
+- **Formulários não destroem dados digitados** — padrões `useActionState` + `key` reset somente após sucesso.
 - **Não quebrar dados** — seeds/dados de teste marcados com `[TESTE]` só são removidos com aprovação; backups antes de qualquer exclusão em produção.
 - **Publicar é decisão do dono** — commits locais são seguros; `git push` / deploy só sob aprovação explícita.
 

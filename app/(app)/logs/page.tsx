@@ -5,8 +5,9 @@ import { ScrollText, Download } from "lucide-react";
 
 export const dynamic = "force-dynamic";
 
-export default async function LogsPage({ searchParams }: { searchParams: { acao?: string; q?: string } }) {
-  const supabase = supabaseServer();
+export default async function LogsPage(props: { searchParams: Promise<{ acao?: string; q?: string }> }) {
+  const searchParams = await props.searchParams;
+  const supabase = await supabaseServer();
   const {
     data: { user },
   } = await supabase.auth.getUser();

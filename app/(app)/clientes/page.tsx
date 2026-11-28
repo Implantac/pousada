@@ -7,8 +7,11 @@ import { Pencil, UserPlus, Search } from "lucide-react";
 
 export const dynamic = "force-dynamic";
 
-export default async function ClientesPage({ searchParams }: { searchParams: { ok?: string; erro?: string; q?: string; edit?: string; page?: string } }) {
-  const supabase = supabaseServer();
+export default async function ClientesPage(
+  props: { searchParams: Promise<{ ok?: string; erro?: string; q?: string; edit?: string; page?: string }> }
+) {
+  const searchParams = await props.searchParams;
+  const supabase = await supabaseServer();
   const q = (searchParams.q || "").trim();
   const editId = Number(searchParams.edit || 0);
   const page = Math.max(1, Number(searchParams.page) || 1);

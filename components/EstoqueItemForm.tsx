@@ -1,5 +1,5 @@
 "use client";
-import { useFormState } from "react-dom";
+import { useActionState } from "react";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { salvarItemEstoqueAction } from "@/app/(app)/actions";
@@ -13,7 +13,7 @@ export default function EstoqueItemForm({ categorias, editando }: { categorias: 
   const router = useRouter();
   const e: any = editando ?? {};
   const [formKey, setFormKey] = useState(0);
-  const [state, formAction] = useFormState<ActionState, FormData>(salvarItemEstoqueAction as any, {});
+  const [state, formAction] = useActionState<ActionState, FormData>(salvarItemEstoqueAction as any, {});
 
   useEffect(() => {
     if (state?.ok) {

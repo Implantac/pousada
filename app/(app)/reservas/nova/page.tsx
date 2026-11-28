@@ -8,7 +8,7 @@ import NovaReservaForm from "@/components/NovaReservaForm";
 export const dynamic = "force-dynamic";
 
 export default async function NovaReservaPage() {
-  const supabase = supabaseServer();
+  const supabase = await supabaseServer();
   const [{ data: acomodacoes }, { data: clientes }, { data: formas }] = await Promise.all([
     supabase.from("acomodacoes").select("id, nome, valor_diaria, capacidade").eq("ativo", true).order("numero"),
     supabase.from("clientes").select("id, nome, cpf").eq("ativo", true).order("nome").limit(500),

@@ -7,8 +7,11 @@ import { Pencil, BedDouble, Layers } from "lucide-react";
 
 export const dynamic = "force-dynamic";
 
-export default async function AcomodacoesPage({ searchParams }: { searchParams: { ok?: string; erro?: string; edit?: string } }) {
-  const supabase = supabaseServer();
+export default async function AcomodacoesPage(
+  props: { searchParams: Promise<{ ok?: string; erro?: string; edit?: string }> }
+) {
+  const searchParams = await props.searchParams;
+  const supabase = await supabaseServer();
   const editId = Number(searchParams.edit || 0);
 
   const [{ data: acomodacoes }, { data: tipos }] = await Promise.all([

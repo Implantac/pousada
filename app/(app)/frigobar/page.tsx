@@ -7,8 +7,11 @@ import { Wine, ShoppingCart, Trash2, Pencil } from "lucide-react";
 
 export const dynamic = "force-dynamic";
 
-export default async function FrigobarPage({ searchParams }: { searchParams: { ok?: string; erro?: string; edit?: string; reserva?: string } }) {
-  const supabase = supabaseServer();
+export default async function FrigobarPage(
+  props: { searchParams: Promise<{ ok?: string; erro?: string; edit?: string; reserva?: string }> }
+) {
+  const searchParams = await props.searchParams;
+  const supabase = await supabaseServer();
   const editId = Number(searchParams.edit || 0);
   const preselectReserva = Number(searchParams.reserva || 0);
 

@@ -8,8 +8,9 @@ import FuncionarioForm from "@/components/FuncionarioForm";
 
 export const dynamic = "force-dynamic";
 
-export default async function AdminPage({ searchParams }: { searchParams: { ok?: string; erro?: string } }) {
-  const supabase = supabaseServer();
+export default async function AdminPage(props: { searchParams: Promise<{ ok?: string; erro?: string }> }) {
+  const searchParams = await props.searchParams;
+  const supabase = await supabaseServer();
   const {
     data: { user },
   } = await supabase.auth.getUser();

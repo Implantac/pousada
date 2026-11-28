@@ -1,5 +1,5 @@
 "use client";
-import { useFormState } from "react-dom";
+import { useActionState } from "react";
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { salvarEstabelecimentoAction } from "@/app/(app)/actions";
@@ -11,7 +11,7 @@ type ActionState = { ok?: string; erro?: string };
 /** Dados do estabelecimento sem perda do que foi digitado em caso de erro. */
 export default function EstabelecimentoForm({ dados }: { dados: Record<string, any> }) {
   const router = useRouter();
-  const [state, formAction] = useFormState<ActionState, FormData>(salvarEstabelecimentoAction as any, {});
+  const [state, formAction] = useActionState<ActionState, FormData>(salvarEstabelecimentoAction as any, {});
 
   useEffect(() => {
     if (state?.ok) router.refresh();

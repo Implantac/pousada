@@ -8,8 +8,11 @@ import { Boxes, ArrowDownToLine, ArrowUpFromLine, AlertTriangle } from "lucide-r
 
 export const dynamic = "force-dynamic";
 
-export default async function EstoquePage({ searchParams }: { searchParams: { ok?: string; erro?: string; edit?: string } }) {
-  const supabase = supabaseServer();
+export default async function EstoquePage(
+  props: { searchParams: Promise<{ ok?: string; erro?: string; edit?: string }> }
+) {
+  const searchParams = await props.searchParams;
+  const supabase = await supabaseServer();
   const editId = Number(searchParams.edit || 0);
 
   const [{ data: categorias }, { data: itens }, { data: movs }] = await Promise.all([

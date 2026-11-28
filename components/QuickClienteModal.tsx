@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { useFormState } from "react-dom";
+import { useActionState } from "react";
 import { AlertCircle, CheckCircle2, Loader2, UserPlus, X } from "lucide-react";
 import { criarClienteRapidoAction } from "@/app/(app)/actions";
 import { Field } from "@/components/ui";
@@ -31,7 +31,7 @@ export default function QuickClienteModal({
   onClose: () => void;
   onCreated: (cliente: QuickCliente) => void;
 }) {
-  const [state, formAction] = useFormState<QuickClienteState, FormData>(criarClienteRapidoAction as any, {});
+  const [state, formAction] = useActionState<QuickClienteState, FormData>(criarClienteRapidoAction as any, {});
   const [formKey, setFormKey] = useState(0);
   const nomeRef = useRef<HTMLInputElement>(null);
 

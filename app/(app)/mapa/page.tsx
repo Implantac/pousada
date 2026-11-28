@@ -27,8 +27,9 @@ const statusCls: Record<string, string> = {
   checkin: "bg-emerald-100 text-emerald-900 ring-1 ring-inset ring-emerald-500/40",
 };
 
-export default async function MapaPage({ searchParams }: { searchParams: { inicio?: string; janela?: string } }) {
-  const supabase = supabaseServer();
+export default async function MapaPage(props: { searchParams: Promise<{ inicio?: string; janela?: string }> }) {
+  const searchParams = await props.searchParams;
+  const supabase = await supabaseServer();
   const hoje = hojeISO();
 
   const janela = [7, 14, 28].includes(Number(searchParams.janela)) ? Number(searchParams.janela) : 14;

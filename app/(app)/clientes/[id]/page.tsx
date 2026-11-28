@@ -7,10 +7,11 @@ import { ArrowLeft, Pencil, Phone, Mail, MapPin, BedDouble, MoonStar, Wallet, Ti
 
 export const dynamic = "force-dynamic";
 
-export default async function ClientePerfilPage({ params }: { params: { id: string } }) {
+export default async function ClientePerfilPage(props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const id = Number(params.id);
   if (!Number.isFinite(id)) notFound();
-  const supabase = supabaseServer();
+  const supabase = await supabaseServer();
 
   const { data: c } = await supabase.from("clientes").select("*").eq("id", id).maybeSingle();
   if (!c) notFound();

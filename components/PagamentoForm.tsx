@@ -1,5 +1,5 @@
 "use client";
-import { useFormState } from "react-dom";
+import { useActionState } from "react";
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { registrarPagamentoAction } from "@/app/(app)/actions";
@@ -26,7 +26,7 @@ export default function PagamentoForm({
   formas: { id: number; nome: string }[];
 }) {
   const router = useRouter();
-  const [state, formAction] = useFormState<ActionState, FormData>(registrarPagamentoAction as any, {});
+  const [state, formAction] = useActionState<ActionState, FormData>(registrarPagamentoAction as any, {});
 
   // sucesso → recarrega os dados do servidor (resumo/saldo atualizam sozinhos)
   useEffect(() => {

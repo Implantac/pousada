@@ -1,5 +1,5 @@
 "use client";
-import { useFormState } from "react-dom";
+import { useActionState } from "react";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { novaReservaAction } from "@/app/(app)/actions";
@@ -12,7 +12,7 @@ import { CheckCircle2, AlertCircle, RotateCcw, UserPlus } from "lucide-react";
 type Opt = { id: number; nome: string; cpf?: string | null; valor_diaria?: number; capacidade?: number };
 type ActionState = { ok?: string; erro?: string };
 
-/** Formulário de nova reserva que NÃO perde o que foi digitado em caso de erro (useFormState). */
+/** Formulário de nova reserva que NÃO perde o que foi digitado em caso de erro (useActionState). */
 export default function NovaReservaForm({
   acomodacoes,
   clientes,
@@ -28,7 +28,7 @@ export default function NovaReservaForm({
   const [modalAberto, setModalAberto] = useState(false);
   const [extraClientes, setExtraClientes] = useState<Opt[]>([]);
   const [clienteSelecionado, setClienteSelecionado] = useState("");
-  const [state, formAction] = useFormState<ActionState, FormData>(novaReservaAction as any, {});
+  const [state, formAction] = useActionState<ActionState, FormData>(novaReservaAction as any, {});
   const clientesCompleto = [...clientes, ...extraClientes].sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
 
   function handleClienteCriado(cliente: Opt) {

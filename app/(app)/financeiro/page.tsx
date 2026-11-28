@@ -10,8 +10,11 @@ const DESPESA_CATEGORIAS = ["Limpeza", "Manutenção", "Lavanderia", "Alimentaç
 
 export const dynamic = "force-dynamic";
 
-export default async function FinanceiroPage({ searchParams }: { searchParams: { mes?: string; ok?: string; erro?: string } }) {
-  const supabase = supabaseServer();
+export default async function FinanceiroPage(
+  props: { searchParams: Promise<{ mes?: string; ok?: string; erro?: string }> }
+) {
+  const searchParams = await props.searchParams;
+  const supabase = await supabaseServer();
   const mes = /^\d{4}-\d{2}$/.test(searchParams.mes || "")
     ? searchParams.mes!
     : new Date().toLocaleDateString("sv-SE").slice(0, 7);
