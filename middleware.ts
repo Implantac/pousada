@@ -15,12 +15,15 @@ export async function middleware(request: NextRequest) {
   // Pré-check-in público (link mágico por reserva) — a própria página/API valida o token
   if (path.startsWith("/pre-checkin") || path.startsWith("/api/pre-checkin")) return response;
 
+  // Assets PWA são públicos (não contêm dados); o app em si continua protegido pelo login.
+  if (path === "/manifest.webmanifest" || path === "/sw.js") return response;
+
   const supabase = createServerClient(url, key, {
     cookies: {
       getAll() {
         return request.cookies.getAll();
       },
-      setAll(cookiesToSet) {
+      setAll(cookiesToSet: { name: string; value: string; options?: Record<string, unknown> }[]) {
         cookiesToSet.forEach(({ name, value }) => request.cookies.set(name, value));
         response = NextResponse.next({ request });
         cookiesToSet.forEach(({ name, value, options }) =>

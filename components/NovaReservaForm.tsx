@@ -6,7 +6,8 @@ import { novaReservaAction } from "@/app/(app)/actions";
 import { Field } from "@/components/ui";
 import SubmitButton from "@/components/SubmitButton";
 import ReservaEstimator from "@/components/ReservaEstimator";
-import { CheckCircle2, AlertCircle, RotateCcw } from "lucide-react";
+import QuickClienteModal from "@/components/QuickClienteModal";
+import { CheckCircle2, AlertCircle, RotateCcw, UserPlus } from "lucide-react";
 
 type Opt = { id: number; nome: string; cpf?: string | null; valor_diaria?: number; capacidade?: number };
 type ActionState = { ok?: string; erro?: string };
@@ -24,7 +25,17 @@ export default function NovaReservaForm({
   hoje: string;
 }) {
   const [formKey, setFormKey] = useState(0);
+  const [modalAberto, setModalAberto] = useState(false);
+  const [extraClientes, setExtraClientes] = useState<Opt[]>([]);
+  const [clienteSelecionado, setClienteSelecionado] = useState("");
   const [state, formAction] = useFormState<ActionState, FormData>(novaReservaAction as any, {});
+  const clientesCompleto = [...clientes, ...extraClientes].sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
+
+  function handleClienteCriado(cliente: Opt) {
+    setExtraClientes((prev) => (prev.some((c) => c.id === cliente.id) ? prev : [...prev, cliente]));
+    setClienteSelecionado(String(cliente.id));
+    setModalAberto(false);
+  }
 
   // limpa o formulário após sucesso (key remount zera os campos não controlados)
   useEffect(() => {
@@ -54,10 +65,22 @@ export default function NovaReservaForm({
               ))}
             </select>
           </Field>
-          <Field label={<span>Hóspede <a href="/clientes" target="_blank" rel="noreferrer" className="ml-1 text-[10px] font-semibold text-brass-600 underline-offset-2 hover:underline" title="Abre o cadastro em nova aba — seu formulário aqui fica preservado">+ novo hóspede</a></span>}>
-            <select name="cliente_id" className="input" defaultValue="">
+          <Field label={
+            <span className="flex items-center justify-between gap-2">
+              Hóspede
+              <button
+                type="button"
+                onClick={() => setModalAberto(true)}
+                className="inline-flex items-center gap-1 rounded-md text-[10px] font-bold uppercase tracking-[.14em] text-brass-600 underline-offset-2 outline-none transition hover:text-brass-600 hover:underline focus-visible:ring-2 focus-visible:ring-brass-500"
+                title="Cadastra sem sair da reserva — os campos já digitados ficam preservados"
+              >
+                <UserPlus size={12} /> Novo hóspede
+              </button>
+            </span>
+          }>
+            <select name="cliente_id" className="input" value={clienteSelecionado} onChange={(e) => setClienteSelecionado(e.target.value)}>
               <option value="">Cliente avulso / não cadastrado</option>
-              {clientes.map((c) => (
+              {clientesCompleto.map((c) => (
                 <option key={c.id} value={c.id}>{c.nome}{c.cpf ? ` — ${c.cpf}` : ""}</option>
               ))}
             </select>
@@ -100,6 +123,7 @@ export default function NovaReservaForm({
           <SubmitButton label="Criar reserva" className="btn-brass" />
         </div>
       </form>
+      {modalAberto && <QuickClienteModal onClose={() => setModalAberto(false)} onCreated={handleClienteCriado} />}
     </>
   );
 }

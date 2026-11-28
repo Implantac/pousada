@@ -212,6 +212,36 @@ export async function novaReservaAction(_: unknown, formData: FormData): Promise
   return criarReservaCore(formData);
 }
 
+// Cadastro rápido de hóspede direto no formulário de reserva — evita perder o que já foi digitado.
+type QuickClienteState = { ok?: string; erro?: string; cliente?: { id: number; nome: string; cpf?: string | null } };
+
+export async function criarClienteRapidoAction(_: unknown, formData: FormData): Promise<QuickClienteState> {
+  const { supabase, user } = await getCtx();
+  if (!user) return { erro: "Sessão expirada — faça login novamente." };
+  const payload = {
+    nome: String(formData.get("nome") || "").trim(),
+    cpf: String(formData.get("cpf") || "").trim() || null,
+    telefone: String(formData.get("telefone") || "").trim() || null,
+    celular: String(formData.get("celular") || "").trim() || null,
+    email: String(formData.get("email") || "").trim() || null,
+  };
+  if (!payload.nome) return { erro: "Nome é obrigatório." };
+  if (payload.cpf) {
+    const { data: existente } = await supabase.from("clientes").select("id, nome").eq("cpf", payload.cpf).limit(1).maybeSingle();
+    if (existente) return { erro: `CPF já cadastrado para ${existente.nome}.` };
+  }
+  const { data, error } = await supabase
+    .from("clientes")
+    .insert(payload)
+    .select("id, nome, cpf")
+    .single();
+  if (error) return { erro: `Erro ao cadastrar hóspede: ${errMsg(error)}` };
+  await audit(supabase, user.id, "cadastro", "clientes", `Hóspede cadastrado pela reserva (rápido): ${payload.nome}`);
+  revalidatePath("/clientes");
+  revalidatePath("/reservas/nova");
+  return { ok: "Hóspede cadastrado e selecionado.", cliente: data as { id: number; nome: string; cpf?: string | null } };
+}
+
 export async function setReservaStatus(formData: FormData) {
   const { supabase, user } = await getCtx();
   if (!user) redirect("/login");
@@ -220,7 +250,10 @@ export async function setReservaStatus(formData: FormData) {
   if (!["checkin", "checkout", "cancelada"].includes(status)) fail("/reservas", "Status inválido.");
 
   const { data: atual } = await supabase.from("reservas").select("status, acomodacao_id, checkin, checkout").eq("id", id).maybeSingle();
-  if (!atual) fail("/reservas", "Reserva não encontrada.");
+  if (!atual) {
+    fail("/reservas", "Reserva não encontrada.");
+    return;
+  }
   const permitidas: Record<string, string[]> = {
     reservada: ["checkin", "cancelada"],
     checkin: ["checkout", "cancelada"],
@@ -320,7 +353,10 @@ export async function addConsumoItem(formData: FormData) {
   const quantidade = clampInt(formData.get("quantidade"), 1);
   if (!reserva_id || !item_id) fail("/frigobar", "Reserva e item são obrigatórios.");
   const { data: item } = await supabase.from("itens_frigobar").select("nome, valor").eq("id", item_id).maybeSingle();
-  if (!item) fail("/frigobar", "Item não encontrado.");
+  if (!item) {
+    fail("/frigobar", "Item não encontrado.");
+    return;
+  }
   const { error } = await supabase.from("consumo").insert({
     reserva_id, descricao: item.nome, quantidade, valor_unitario: item.valor,
   });
@@ -503,7 +539,10 @@ export async function salvarEstabelecimentoAction(_: unknown, formData: FormData
 export async function saveLogo(formData: FormData) {
   const { supabase, user } = await requireAdmin();
   const file = formData.get("logo") as File | null;
-  if (!file || file.size === 0) fail("/configuracoes", "Selecione uma imagem (PNG ou JPG, até 2 MB).");
+  if (!file || file.size === 0) {
+    fail("/configuracoes", "Selecione uma imagem (PNG ou JPG, até 2 MB).");
+    return;
+  }
   if (file.size > 2 * 1024 * 1024) fail("/configuracoes", "Arquivo maior que 2 MB.");
   const ext = (file.name.split(".").pop() || "png").toLowerCase();
   if (!["png", "jpg", "jpeg", "webp", "svg"].includes(ext)) fail("/configuracoes", "Formato inválido. Use PNG, JPG, WEBP ou SVG.");
@@ -659,7 +698,10 @@ export async function resetFuncionarioPassword(formData: FormData) {
   const password = String(formData.get("password") || "");
   if (!id || password.length < 8) fail("/admin", "A nova senha deve ter ao menos 8 caracteres.");
   const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  if (!serviceKey) fail("/admin", "SUPABASE_SERVICE_ROLE_KEY não configurada no servidor.");
+  if (!serviceKey) {
+    fail("/admin", "SUPABASE_SERVICE_ROLE_KEY não configurada no servidor.");
+    return;
+  }
   const admin = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, serviceKey, {
     auth: { autoRefreshToken: false, persistSession: false },
   });

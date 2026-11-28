@@ -1,31 +1,53 @@
-# Pousada do Sossego — Gestão (clone moderno)
+# Pousada do Sossego — Gestão
 
-Reescrita completa do legado "Sistema Gerenciador de Hotéis e Pousadas (PHP)" em uma stack moderna:
+Sistema de gestão hoteleira em produção, reescrito do legado PHP para uma stack moderna:
 
-- **Next.js 14** (App Router, Server Actions, React Server Components) + **TypeScript**
-- **Supabase** — Postgres + Auth (e-mail/senha) + Row Level Security + Storage (logo)
-- **Tailwind CSS** — design system próprio (tema "boutique hotel": verde-pinho + latão)
-- **Recharts** — gráficos do painel e financeiro
+- **Next.js 14** (App Router, Server Components, Server Actions) + **TypeScript estrito**
+- **Supabase** — Postgres + Auth (e-mail/senha) + Row Level Security + Storage
+- **Tailwind CSS** — design system próprio (tema boutique: verde-pinho + latão)
+- **Recharts** — gráficos do Painel, Financeiro e Relatórios
+- **PWA** — instalável em tablets/celulares da recepção (manifest + ícones)
 
-## Módulos (paridade com o legado)
+> **Produção:** https://pousada-sossego.vercel.app
+> **Repositório:** `Implantac/pousada` (branch `main` → deploy automático na Vercel)
 
-| Legado PHP | Aqui |
-|---|---|
-| Login (`verLogin.php`) com SHA/md5 fraco e SQLi | Supabase Auth, sessão JWT httpOnly, middleware de proteção |
-| Dashboard (`app/home`) | `/` — hospedados, ocupação, check-ins/outs do dia, receita 14d |
-| Clientes (`app/cliente`) | `/clientes` — busca, cadastro, edição, ativar/desativar |
-| Acomodações + tipos (`app/acomodacao`) | `/acomodacoes` — cards, diária, capacidade, cor, tipos |
-| Reservas + check-in/out (`app/reserva`) | `/reservas` (com filtros) + `/reservas/nova` (cálculo automático de diárias) |
-| Frigobar (`app/frigobar`) | `/frigobar` — itens, consumo por reserva (lançamento rápido) |
-| Estoque (`app/estoque`) | `/estoque` — categorias, entradas/saídas, alerta de mínimo |
-| Estacionamento (`app/estacionamento`) | `/estacionamento` — vagas vinculadas a acomodações |
-| Financeiro (`app/financeiro`) | `/financeiro` — por mês: faturado, recebido, a receber, por forma de pagamento |
-| Relatórios (`app/reserva/relatorioReserva.php`) | `/relatorios` — por período, impressão e **CSV** (`/api/relatorio`) |
-| Logs (`log`, `logacesso`) | `/logs` — auditoria imutável via RLS (insert/select apenas) |
-| Administrador (`app/admin`) | `/admin` — funcionários, nível operador/admin |
-| Estabelecimento + logo (`app/hospedagem`) | `/configuracoes` — dados + upload de logo (Storage) |
+---
 
-Melhorias de segurança em relação ao legado: **zero SQL Injection** (PostgREST + prepared statements), **zero XSS** (React escapa tudo), **senhas nunca no código** (Supabase Auth), RLS em todas as tabelas, `logs` imutável por política, trilha de auditoria, sem segredos no repositório.
+## Funcionalidades
+
+| Módulo | Rota | Destaques |
+|---|---|---|
+| Painel | `/` | Hospedados, ocupação, check-ins/outs, receita 14d, ADR/RevPAR, alertas operacionais |
+| Reservas | `/reservas` · `/reservas/nova` | Filtros, conflito de datas, cancelamento com estorno, criação rápida de hóspede **inline** |
+| Hóspedes | `/clientes` · `/clientes/[id]` | Busca/cadastro completo, perfil com estadias, diárias, gasto e histórico |
+| Acomodações | `/acomodacoes` | Tipos, diárias, capacidade, cores, ativação/desativação e situação operacional |
+| Mapa | `/mapa` | Disponibilidade visual por período |
+| Frigobar | `/frigobar` | Itens e lançamento de consumo por reserva |
+| Estoque | `/estoque` | Categorias, entradas/saídas, estoque mínimo com alerta |
+| Estacionamento | `/estacionamento` | Vagas vinculadas a acomodações |
+| Financeiro | `/financeiro` | Faturado, recebido, a receber, ADR/RevPAR e formas de pagamento |
+| Relatórios | `/relatorios` | Período customizável, impressão e exportação **CSV** (`/api/relatorio`) |
+| Logs | `/logs` | Auditoria administrativa + exportação CSV (somente admin) |
+| Administração | `/admin` | Funcionários (nível 1/2), reset de senha, ativação/desativação |
+| Configurações | `/configuracoes` | Dados do estabelecimento, logo e upload (Storage) |
+| Pré-check-in | `/pre-checkin/[token]` | Link público sem login, validação por token de reserva |
+| Recibo | `/recibo/[id]` | Recibo imprimível por reserva |
+
+---
+
+## Qualidade e engenharia
+
+- **Typecheck estrito** (`npm run typecheck`, `strict: true`) — previsto no CI; a build de produção também valida tipos.
+- **CI no GitHub Actions** (`.github/workflows/ci.yml`) — `npm ci` → typecheck → `next build` em cada push/PR.
+- **Error boundaries** — `app/(app)/error.tsx` para a área logada e `app/global-error.tsx` para falhas na raiz.
+- **Loading states** — skeletons shimmer nas rotas principais (`app/(app)/loading.tsx` e afins).
+- **Acessibilidade pragmática** — `aria-label` em ícones, foco visível, navegação por teclado (⌘K, Escape), `role="status"/"alert"`.
+- **Auditoria** — ações sensíveis registram em `logs` (`usuario`, `acao`, `tabela`, `descricao`, timestamp).
+- **Segurança HTTP** — headers `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`; `poweredByHeader` desligado.
+- **Zero segredos no repositório** — credenciais somente em `.env.local` / variáveis da Vercel.
+- **PWA** — `app/manifest.ts`, ícones any/maskable e Apple Touch Icon; service worker somente para assets estáticos (nunca cacheia páginas/APIs); `robots: noindex` (sistema interno).
+
+---
 
 ## Setup local
 
@@ -35,17 +57,23 @@ npm install
 npm run dev                  # http://localhost:3000
 ```
 
+### Variáveis de ambiente
+
+| Variável | Obrigatória | Uso |
+|---|---|---|
+| `NEXT_PUBLIC_SUPABASE_URL` | sim | URL do projeto Supabase |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | sim | Auth/PostgREST no browser e no servidor |
+| `SUPABASE_SERVICE_ROLE_KEY` | recomendada | Só no servidor — admin criar funcionários e redefinir senhas. **Nunca** no client. |
+
+### Banco de dados
+
 1. Crie o projeto em [supabase.com](https://supabase.com).
-2. No **SQL Editor**, rode `supabase/migrations/0001_init.sql` (ou `supabase db push`).
-3. Crie o usuário admin (veja abaixo).
-4. Preencha `.env.local` com `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` e (opcional, para criar funcionários pela UI) `SUPABASE_SERVICE_ROLE_KEY`.
+2. No **SQL Editor**, rode as migrations de `supabase/migrations/` na ordem numérica.
+3. Crie o usuário admin inicial (abaixo) e **troque a senha no primeiro acesso**.
 
 ### Criar o admin inicial
 
-No SQL Editor do Supabase (uma vez):
-
 ```sql
--- cria o usuário admin (defina uma senha forte no lugar de TROQUE_ESTA_SENHA)
 insert into auth.users (instance_id, id, aud, role, email, encrypted_password, email_confirmed_at, raw_app_meta_data, raw_user_meta_data, created_at, updated_at)
 values ('00000000-0000-0000-0000-000000000000', gen_random_uuid(), 'authenticated', 'authenticated',
         'admin@pousadasossego.com.br', crypt('TROQUE_ESTA_SENHA', gen_salt('bf')),
@@ -55,26 +83,92 @@ insert into public.perfis (id, nome, email, nivel, ativo)
 select id, 'Administrador', email, 1, true from auth.users where email = 'admin@pousadasossego.com.br';
 ```
 
-**Troque a senha no primeiro acesso.**
+---
+
+## Scripts
+
+| Comando | O que faz |
+|---|---|
+| `npm run dev` | Servidor de desenvolvimento na porta 3000 |
+| `npm run build` | Build de produção (valida TypeScript) |
+| `npm start` | Sobe a build na porta 3000 |
+| `npm run typecheck` | `tsc --noEmit` (estrito) |
+| `npm run ci` | `typecheck` + `build` — mesmo portão do GitHub Actions |
+
+---
+
+## Instalar como PWA na recepção
+
+**Android (Chrome):** abra o endereço do sistema → menu **⋮** → **Instalar app** / **Adicionar à tela inicial**.
+**iPhone/iPad (Safari):** **Compartilhar** → **Adicionar à Tela de Início**.
+
+O service worker registrado em produção (`public/sw.js`) faz cache apenas de ícones/fontes estáticas — nunca de páginas, APIs, auth ou dados operacionais. O sistema abre em janela standalone com ícone próprio (verde-pinho + latão), sem barras de navegador — ideal para o tablet do balcão.
+
+---
 
 ## Deploy (Vercel)
 
-1. Importe o repositório/pasta na Vercel (framework: Next.js) ou use `vercel deploy`.
-2. Configure as env vars `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` (Production).
-3. No Supabase → Authentication → URL Configuration, defina o **Site URL** para o domínio da Vercel.
+1. `git push origin main` — a Vercel builda e promove automaticamente.
+2. Env vars no projeto Vercel: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` (Production).
+3. Supabase → **Authentication → URL Configuration**: defina o **Site URL** para o domínio de produção.
+4. Após deploy: confira `/api/health` (pública, não expõe dados) e o middleware (rotas anônimas redirecionam para `/login`).
+
+Fluxo manual: `npm run ci` antes de publicar.
+
+---
 
 ## Estrutura
 
-```
+```text
 app/
-  (app)/            # rotas protegidas (layout com sidebar + guard)
-    actions.ts      # TODAS as server actions (com auditoria)
-    page.tsx        # painel
-    reservas/ clientes/ acomodacoes/ frigobar/ estoque/
-    estacionamento/ financeiro/ relatorios/ admin/ logs/ configuracoes/
-  login/            # tela pública de acesso
-  api/relatorio/    # CSV
-components/         # Sidebar, UI kit, gráficos recharts
-lib/supabase/       # clientes server/browser (@supabase/ssr)
-supabase/migrations/0001_init.sql  # schema + RLS + storage + seeds fictícios
+  (app)/                # rotas protegidas (layout com sidebar + guard por auth)
+    actions.ts          # Server Actions (com auditoria em logs)
+    page.tsx            # Painel
+    reservas/           # lista + nova (NovaReservaForm com useFormState)
+    clientes/           # lista + perfil [id]
+    acomodacoes/ frigobar/ estoque/ estacionamento/
+    financeiro/ relatorios/ mapa/ admin/ logs/ configuracoes/
+  api/
+    busca/              # ⌘K (nome, CPF, reserva #, acomodação)
+    relatorio/          # CSV (reservas, financeiro, logs — logs só admin)
+    pre-checkin/        # API pública por token
+    health/             # health check público
+  login/                # acesso público
+  pre-checkin/[token]/  # formulário público
+  manifest.ts           # PWA manifest
+  global-error.tsx      # boundary raiz
+components/             # Sidebar, BuscaGlobal, ui.tsx, formulários (useFormState)
+lib/                    # supabase server/browser, utils (moeda/data), whatsapp
+public/icons/           # ícones any/maskable/apple para PWA
+supabase/migrations/    # schema + RLS + buckets/policies + seeds
+.github/workflows/ci.yml
 ```
+
+---
+
+## Convenções de trabalho
+
+- **Sem migração de schema pela aplicação.** Alterações de banco passam por `supabase/migrations/` e são aplicadas manualmente no SQL Editor (ou `supabase db push`) com backup antes.
+- **Auditoria primeiro** — toda mutação que importa para o negócio grava em `logs`.
+- **Formulários não destroem dados digitados** — padrões `useFormState` + `key` reset somente após sucesso.
+- **Não quebrar dados** — seeds/dados de teste marcados com `[TESTE]` só são removidos com aprovação; backups antes de qualquer exclusão em produção.
+- **Publicar é decisão do dono** — commits locais são seguros; `git push` / deploy só sob aprovação explícita.
+
+---
+
+## Segurança — notas para o operador
+
+- Troque a **senha do admin** no primeiro acesso (`/admin`) e revogue PATs/tokens que já circularam.
+- `logs` é auditável: somente admin pode exportar CSV completo; operadores veem a tela, não o dump.
+- Row Level Security está habilitado no Supabase — mantenha as policies existentes.
+- Nunca commite `.env.local`. Se uma chave vazar, rotacione em **Project Settings → API**.
+
+---
+
+## Roadmap sugerido
+
+1. **Testes E2E** (Playwright) cobrindo login → reserva → check-in → check-out → financeiro.
+2. **RLS policy review** documentada por tabela (checkpoint trimestral).
+3. **Backup automatizado** do Supabase (PITR se o plano permitir) + simulação de restore.
+4. **Notificações** (WhatsApp/e-mail) transacionais via edge function com opt-out.
+5. **Multi-unidade** e **RBAC por permissão** (nível 3: somente recepção), se o negócio crescer.
