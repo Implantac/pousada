@@ -1,9 +1,9 @@
 import { supabaseServer } from "@/lib/supabase/server";
 import { PageHeader, Banner, EmptyState, AtivoBadge } from "@/components/ui";
-import SubmitButton from "@/components/SubmitButton";
 import EstoqueItemForm from "@/components/EstoqueItemForm";
 import MovimentoEstoqueForm from "@/components/MovimentoEstoqueForm";
-import { saveCategoriaEstoque, toggleItemEstoque } from "../actions";
+import { toggleItemEstoque } from "../actions";
+import CategoriaEstoqueForm from "@/components/CategoriaEstoqueForm";
 import { Boxes, ArrowDownToLine, ArrowUpFromLine, AlertTriangle } from "lucide-react";
 
 export const dynamic = "force-dynamic";
@@ -49,10 +49,7 @@ export default async function EstoquePage(
 
           <div className="card p-5">
             <h2 className="font-display text-base font-semibold text-pine-950">Categorias</h2>
-            <form action={saveCategoriaEstoque} className="mt-2 flex gap-2">
-              <input name="nome" required placeholder="Nova categoria…" className="input flex-1" />
-              <SubmitButton label="Adicionar" className="btn-primary !px-3" />
-            </form>
+            <CategoriaEstoqueForm />
             <ul className="mt-2 flex flex-wrap gap-2">
               {(categorias || []).map((c: any) => <li key={c.id} className="badge bg-pine-100 text-pine-800">{c.nome}</li>)}
             </ul>

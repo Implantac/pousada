@@ -110,20 +110,24 @@ export async function toggleCliente(formData: FormData) {
 }
 
 // ================= TIPOS & ACOMODAÇÕES =================
-export async function saveTipoAcomodacao(formData: FormData) {
+async function salvarTipoAcomodacaoCore(formData: FormData): Promise<{ ok?: string; erro?: string }> {
   const { supabase, user } = await getCtx();
-  if (!user) redirect("/login");
+  if (!user) return { erro: "Sessão expirada — faça login novamente." };
   const id = String(formData.get("id") || "");
   const nome = String(formData.get("nome") || "").trim();
   const descricao = String(formData.get("descricao") || "").trim() || null;
-  if (!nome) fail("/acomodacoes", "Nome do tipo é obrigatório.");
+  if (!nome) return { erro: "Nome do tipo é obrigatório." };
   const { error } = id
     ? await supabase.from("tipos_acomodacao").update({ nome, descricao }).eq("id", id)
     : await supabase.from("tipos_acomodacao").insert({ nome, descricao });
-  if (error) fail("/acomodacoes", errMsg(error));
+  if (error) return { erro: errMsg(error) };
   await audit(supabase, user.id, id ? "edição" : "cadastro", "tipos_acomodacao", `Tipo: ${nome}`);
   revalidatePath("/acomodacoes");
-  ok("/acomodacoes", "Tipo salvo.");
+  return { ok: "Tipo salvo." };
+}
+
+export async function salvarTipoAcomodacaoAction(_: unknown, formData: FormData): Promise<{ ok?: string; erro?: string }> {
+  return salvarTipoAcomodacaoCore(formData);
 }
 
 export async function toggleTipoAcomodacao(formData: FormData) {
@@ -138,9 +142,9 @@ export async function toggleTipoAcomodacao(formData: FormData) {
   ok("/acomodacoes", "Tipo atualizado.");
 }
 
-export async function saveAcomodacao(formData: FormData) {
+async function salvarAcomodacaoCore(formData: FormData): Promise<{ ok?: string; erro?: string }> {
   const { supabase, user } = await getCtx();
-  if (!user) redirect("/login");
+  if (!user) return { erro: "Sessão expirada — faça login novamente." };
   const id = String(formData.get("id") || "");
   const payload = {
     tipo_id: formData.get("tipo_id") ? Number(formData.get("tipo_id")) : null,
@@ -151,14 +155,18 @@ export async function saveAcomodacao(formData: FormData) {
     descricao: String(formData.get("descricao") || "").trim() || null,
     cor: String(formData.get("cor") || "#1F4639"),
   };
-  if (!payload.nome) fail("/acomodacoes", "Nome da acomodação é obrigatório.");
+  if (!payload.nome) return { erro: "Nome da acomodação é obrigatório." };
   const { error } = id
     ? await supabase.from("acomodacoes").update(payload).eq("id", id)
     : await supabase.from("acomodacoes").insert(payload);
-  if (error) fail("/acomodacoes", errMsg(error));
+  if (error) return { erro: errMsg(error) };
   await audit(supabase, user.id, id ? "edição" : "cadastro", "acomodacoes", `Acomodação: ${payload.nome}`);
   revalidatePath("/acomodacoes");
-  ok("/acomodacoes", "Acomodação salva.");
+  return { ok: "Acomodação salva." };
+}
+
+export async function salvarAcomodacaoAction(_: unknown, formData: FormData): Promise<{ ok?: string; erro?: string }> {
+  return salvarAcomodacaoCore(formData);
 }
 
 export async function toggleAcomodacao(formData: FormData) {
@@ -218,13 +226,26 @@ async function criarReservaCore(formData: FormData): Promise<{ ok?: string; erro
   }
   const valor_total = Number((diarias * Number(ac.valor_diaria)).toFixed(2));
 
-  const { error } = await supabase.from("reservas").insert({
+  const { data: novaReserva, error } = await supabase.from("reservas").insert({
     acomodacao_id, cliente_id, checkin, checkout, diarias,
     valor_total, valor_pago, forma_pagamento_id, observacoes,
     ...(canalDisponivel ? { canal } : {}),
     status: "reservada", created_by: user.id,
-  });
+  }).select("id").single();
   if (error) return { erro: errMsg(error) };
+  // vincula a vaga do quarto (migration 0007), se houver uma livre
+  const vagaProbe = await supabase.from("estacionamento").select("reserva_id").limit(1);
+  if (!vagaProbe.error && novaReserva?.id) {
+    const { data: vaga } = await supabase
+      .from("estacionamento").select("id, codigo")
+      .eq("acomodacao_id", acomodacao_id).eq("ativo", true).is("reserva_id", null)
+      .limit(1).maybeSingle();
+    if (vaga) {
+      await supabase.from("estacionamento").update({ reserva_id: novaReserva.id }).eq("id", vaga.id);
+      await audit(supabase, user.id, "vínculo", "estacionamento", `Vaga ${vaga.codigo} reservada para a reserva #${novaReserva.id}`);
+      revalidatePath("/estacionamento");
+    }
+  }
   await audit(supabase, user.id, "cadastro", "reservas", `Reserva em ${ac.nome}: ${checkin} → ${checkout} (${diarias} diária(s))`);
   revalidatePath("/reservas");
   revalidatePath("/");
@@ -314,6 +335,20 @@ export async function setReservaStatus(formData: FormData) {
   }
   const { error } = await supabase.from("reservas").update(patch).eq("id", id);
   if (error) fail("/reservas", errMsg(error));
+  // libera as vagas vinculadas a esta reserva (check-out / cancelamento)
+  if (status === "checkout" || status === "cancelada") {
+    const vagaProbe = await supabase.from("estacionamento").select("reserva_id").limit(1);
+    if (!vagaProbe.error) {
+      const { data: vagasReserva } = await supabase.from("estacionamento").select("id, codigo").eq("reserva_id", id);
+      if (vagasReserva?.length) {
+        await supabase.from("estacionamento").update({ reserva_id: null }).eq("reserva_id", id);
+        for (const v of vagasReserva) {
+          await audit(supabase, user.id, "vínculo", "estacionamento", `Vaga ${v.codigo} liberada (${status === "checkout" ? "check-out" : "cancelamento"} da reserva #${id})`);
+        }
+        revalidatePath("/estacionamento");
+      }
+    }
+  }
   const rotulo: Record<string, string> = { checkin: "Check-in realizado", checkout: "Check-out realizado", cancelada: "Reserva cancelada" };
   await audit(supabase, user.id, "status", "reservas", `Reserva #${id}: ${rotulo[status]}${motivo ? ` — motivo: ${motivo}` : ""}`);
   if (estornoValor > 0) await audit(supabase, user.id, "estorno", "reservas", `Reserva #${id}: estorno de ${fmtMoeda(estornoValor)} registrado no cancelamento (valor pago zerado)`);
@@ -339,9 +374,9 @@ export async function setAcomodacaoSituacao(formData: FormData) {
 }
 
 // ================= FRIGOBAR & CONSUMO =================
-export async function saveItemFrigobar(formData: FormData) {
+async function salvarItemFrigobarCore(formData: FormData): Promise<{ ok?: string; erro?: string }> {
   const { supabase, user } = await getCtx();
-  if (!user) redirect("/login");
+  if (!user) return { erro: "Sessão expirada — faça login novamente." };
   const id = String(formData.get("id") || "");
   // migration 0006: vínculo opcional com item de estoque (probe — app segue funcionando sem a migration)
   const vinculoProbe = await supabase.from("itens_frigobar").select("estoque_item_id").limit(1);
@@ -352,14 +387,18 @@ export async function saveItemFrigobar(formData: FormData) {
     valor: parseMoeda(formData.get("valor")),
     ...(vinculoDisponivel ? { estoque_item_id: estoqueVinculado } : {}),
   };
-  if (!payload.nome) fail("/frigobar", "Nome do item é obrigatório.");
+  if (!payload.nome) return { erro: "Nome do item é obrigatório." };
   const { error } = id
     ? await supabase.from("itens_frigobar").update(payload).eq("id", id)
     : await supabase.from("itens_frigobar").insert(payload);
-  if (error) fail("/frigobar", errMsg(error));
+  if (error) return { erro: errMsg(error) };
   await audit(supabase, user.id, id ? "edição" : "cadastro", "itens_frigobar", `Item: ${payload.nome}`);
   revalidatePath("/frigobar");
-  ok("/frigobar", "Item salvo.");
+  return { ok: "Item salvo." };
+}
+
+export async function salvarItemFrigobarAction(_: unknown, formData: FormData): Promise<{ ok?: string; erro?: string }> {
+  return salvarItemFrigobarCore(formData);
 }
 
 export async function toggleItemFrigobar(formData: FormData) {
@@ -408,19 +447,23 @@ export async function addConsumoItem(formData: FormData) {
   ok("/frigobar", "Consumo lançado.");
 }
 
-export async function addConsumoLivre(formData: FormData) {
+async function addConsumoLivreCore(formData: FormData): Promise<{ ok?: string; erro?: string }> {
   const { supabase, user } = await getCtx();
-  if (!user) redirect("/login");
+  if (!user) return { erro: "Sessão expirada — faça login novamente." };
   const reserva_id = Number(formData.get("reserva_id"));
   const descricao = String(formData.get("descricao") || "").trim();
   const quantidade = clampInt(formData.get("quantidade"), 1);
   const valor_unitario = parseMoeda(formData.get("valor_unitario"));
-  if (!reserva_id || !descricao) fail("/frigobar", "Reserva e descrição são obrigatórios.");
+  if (!reserva_id || !descricao) return { erro: "Reserva e descrição são obrigatórios." };
   const { error } = await supabase.from("consumo").insert({ reserva_id, descricao, quantidade, valor_unitario });
-  if (error) fail("/frigobar", errMsg(error));
+  if (error) return { erro: errMsg(error) };
   await audit(supabase, user.id, "cadastro", "consumo", `${quantidade}x ${descricao} na reserva #${reserva_id}`);
   revalidatePath("/frigobar");
-  ok("/frigobar", "Consumo adicional lançado.");
+  return { ok: "Consumo adicional lançado." };
+}
+
+export async function addConsumoLivreAction(_: unknown, formData: FormData): Promise<{ ok?: string; erro?: string }> {
+  return addConsumoLivreCore(formData);
 }
 
 export async function deleteConsumo(formData: FormData) {
@@ -439,19 +482,23 @@ export async function deleteConsumo(formData: FormData) {
 }
 
 // ================= ESTOQUE =================
-export async function saveCategoriaEstoque(formData: FormData) {
+async function salvarCategoriaEstoqueCore(formData: FormData): Promise<{ ok?: string; erro?: string }> {
   const { supabase, user } = await getCtx();
-  if (!user) redirect("/login");
+  if (!user) return { erro: "Sessão expirada — faça login novamente." };
   const id = String(formData.get("id") || "");
   const nome = String(formData.get("nome") || "").trim();
-  if (!nome) fail("/estoque", "Nome da categoria é obrigatório.");
+  if (!nome) return { erro: "Nome da categoria é obrigatório." };
   const { error } = id
     ? await supabase.from("categorias_estoque").update({ nome }).eq("id", id)
     : await supabase.from("categorias_estoque").insert({ nome });
-  if (error) fail("/estoque", errMsg(error));
+  if (error) return { erro: errMsg(error) };
   await audit(supabase, user.id, id ? "edição" : "cadastro", "categorias_estoque", `Categoria: ${nome}`);
   revalidatePath("/estoque");
-  ok("/estoque", "Categoria salva.");
+  return { ok: "Categoria salva." };
+}
+
+export async function salvarCategoriaEstoqueAction(_: unknown, formData: FormData): Promise<{ ok?: string; erro?: string }> {
+  return salvarCategoriaEstoqueCore(formData);
 }
 
 async function salvarItemEstoqueCore(formData: FormData): Promise<{ ok?: string; erro?: string }> {
@@ -516,19 +563,23 @@ export async function movimentarEstoqueAction(_: unknown, formData: FormData): P
 }
 
 // ================= ESTACIONAMENTO =================
-export async function saveVaga(formData: FormData) {
+async function salvarVagaCore(formData: FormData): Promise<{ ok?: string; erro?: string }> {
   const { supabase, user } = await getCtx();
-  if (!user) redirect("/login");
+  if (!user) return { erro: "Sessão expirada — faça login novamente." };
   const id = String(formData.get("id") || "");
   const codigo = String(formData.get("codigo") || "").trim();
-  if (!codigo) fail("/estacionamento", "Código da vaga é obrigatório.");
+  if (!codigo) return { erro: "Código da vaga é obrigatório." };
   const { error } = id
     ? await supabase.from("estacionamento").update({ codigo }).eq("id", id)
     : await supabase.from("estacionamento").insert({ codigo });
-  if (error) fail("/estacionamento", errMsg(error));
+  if (error) return { erro: errMsg(error) };
   await audit(supabase, user.id, id ? "edição" : "cadastro", "estacionamento", `Vaga: ${codigo}`);
   revalidatePath("/estacionamento");
-  ok("/estacionamento", "Vaga salva.");
+  return { ok: "Vaga salva." };
+}
+
+export async function salvarVagaAction(_: unknown, formData: FormData): Promise<{ ok?: string; erro?: string }> {
+  return salvarVagaCore(formData);
 }
 
 export async function toggleVaga(formData: FormData) {

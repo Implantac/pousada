@@ -1,8 +1,10 @@
 import { supabaseServer } from "@/lib/supabase/server";
 import { fmtMoeda, fmtDataHora } from "@/lib/utils";
-import { PageHeader, Banner, EmptyState, AtivoBadge, Field } from "@/components/ui";
+import { PageHeader, Banner, EmptyState, AtivoBadge } from "@/components/ui";
 import SubmitButton from "@/components/SubmitButton";
-import { saveItemFrigobar, toggleItemFrigobar, addConsumoItem, addConsumoLivre, deleteConsumo } from "../actions";
+import { toggleItemFrigobar, addConsumoItem, deleteConsumo } from "../actions";
+import ItemFrigobarForm from "@/components/ItemFrigobarForm";
+import ConsumoLivreForm from "@/components/ConsumoLivreForm";
 import { Wine, ShoppingCart, Trash2, Pencil } from "lucide-react";
 
 export const dynamic = "force-dynamic";
@@ -36,24 +38,7 @@ export default async function FrigobarPage(
         {/* Itens do frigobar */}
         <div className="card p-5 xl:col-span-2">
           <h2 className="flex items-center gap-2 font-display text-lg font-semibold text-pine-950"><Wine size={18} className="text-brass-500" /> Itens</h2>
-          <form action={saveItemFrigobar} className="mt-3 grid gap-2 sm:grid-cols-[1fr_110px_1fr_auto] sm:items-end">
-            {editando && <input type="hidden" name="id" value={e.id} />}
-            <Field label={editando ? "Editar item" : "Novo item"}>
-              <input name="nome" required defaultValue={e.nome ?? ""} placeholder="Água mineral 500ml" className="input" />
-            </Field>
-            <Field label="Preço (R$)">
-              <input name="valor" inputMode="decimal" defaultValue={e.valor ?? ""} placeholder="6,00" className="input" />
-            </Field>
-            <Field label="Baixa estoque (opcional)">
-              <select name="estoque_item_id" defaultValue={e.estoque_item_id ?? ""} className="input">
-                <option value="">— sem baixa —</option>
-                {(estoqueItens || []).map((x: any) => (
-                  <option key={x.id} value={x.id}>{x.nome} ({x.quantidade} {x.unidade})</option>
-                ))}
-              </select>
-            </Field>
-            <SubmitButton label={editando ? "Salvar" : "Adicionar"} className="btn-primary !px-3" />
-          </form>
+          <ItemFrigobarForm estoqueItens={estoqueItens || []} initial={editando ? e : null} />
           <p className="mt-1.5 text-[11px] text-pine-600/70">Vincular a um item de estoque faz o lançamento de consumo debitar automaticamente a quantidade.</p>
           {editando && <a href="/frigobar" className="mt-2 inline-block text-xs text-pine-600 hover:underline">Cancelar edição</a>}
           <ul className="mt-4 max-h-[430px] divide-y divide-pine-100 overflow-y-auto">
@@ -95,18 +80,7 @@ export default async function FrigobarPage(
               <input type="number" min={1} name="quantidade" defaultValue={1} className="input" />
               <SubmitButton label="Lançar" className="btn-primary" />
             </form>
-            <form action={addConsumoLivre} className="mt-2 grid gap-2 sm:grid-cols-[1fr_1fr_80px_110px_auto]">
-              <select name="reserva_id" required className="input" defaultValue="">
-                <option value="" disabled>Reserva (hospedado)…</option>
-                {(reservasAtivas || []).map((r: any) => (
-                  <option key={r.id} value={r.id}>#{r.id} — {r.acomodacoes?.nome}</option>
-                ))}
-              </select>
-              <input name="descricao" required placeholder="Consumo adicional (ex.: frigobar extra)" className="input" />
-              <input type="number" min={1} name="quantidade" defaultValue={1} className="input" />
-              <input name="valor_unitario" inputMode="decimal" placeholder="R$ unit." className="input" />
-              <SubmitButton label="Lançar" className="btn-ghost" />
-            </form>
+            <ConsumoLivreForm reservas={(reservasAtivas || []).map((r: any) => ({ id: r.id, nome: `#${r.id} — ${r.acomodacoes?.nome} (${r.clientes?.nome ?? "avulso"})` }))} />
           </div>
 
           <div className="card overflow-hidden">

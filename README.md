@@ -24,7 +24,7 @@ Sistema de gestão hoteleira em produção, reescrito do legado PHP para uma sta
 | Mapa | `/mapa` | Disponibilidade visual por período |
 | Frigobar | `/frigobar` | Itens e lançamento de consumo por reserva |
 | Estoque | `/estoque` | Categorias, entradas/saídas, estoque mínimo com alerta |
-| Estacionamento | `/estacionamento` | Vagas vinculadas a acomodações |
+| Estacionamento | `/estacionamento` | Vagas vinculadas a acomodações **e reservadas automaticamente por reserva** (baixa no check-out/cancelamento) |
 | Financeiro | `/financeiro` | Faturado, recebido, a receber, ADR/RevPAR e formas de pagamento |
 | Relatórios | `/relatorios` | Período customizável, impressão e exportação **CSV** (`/api/relatorio`) |
 | Logs | `/logs` | Auditoria administrativa + exportação CSV (somente admin) |

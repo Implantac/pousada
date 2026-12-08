@@ -1,8 +1,9 @@
 import { supabaseServer } from "@/lib/supabase/server";
 import { fmtMoeda } from "@/lib/utils";
-import { PageHeader, Banner, EmptyState, AtivoBadge, SituacaoBadge, Field } from "@/components/ui";
-import SubmitButton from "@/components/SubmitButton";
-import { saveAcomodacao, toggleAcomodacao, saveTipoAcomodacao, toggleTipoAcomodacao, setAcomodacaoSituacao } from "../actions";
+import { PageHeader, Banner, EmptyState, AtivoBadge, SituacaoBadge } from "@/components/ui";
+import { toggleAcomodacao, toggleTipoAcomodacao, setAcomodacaoSituacao } from "../actions";
+import AcomodacaoForm from "@/components/AcomodacaoForm";
+import TipoAcomodacaoForm from "@/components/TipoAcomodacaoForm";
 import { Pencil, BedDouble, Layers } from "lucide-react";
 
 export const dynamic = "force-dynamic";
@@ -35,39 +36,14 @@ export default async function AcomodacoesPage(
               <BedDouble size={18} className="text-brass-500" />
               {editando ? `Editar — ${e.nome}` : "Nova acomodação"}
             </summary>
-            <form action={saveAcomodacao} className="mt-4 space-y-3">
-              {editando && <input type="hidden" name="id" value={e.id} />}
-              <Field label="Nome *"><input name="nome" required defaultValue={e.nome ?? ""} placeholder="Suíte Jardim" className="input" /></Field>
-              <div className="grid grid-cols-2 gap-3">
-                <Field label="Tipo">
-                  <select name="tipo_id" className="input" defaultValue={e.tipo_id ?? ""}>
-                    <option value="">—</option>
-                    {(tipos || []).map((t: any) => <option key={t.id} value={t.id}>{t.nome}</option>)}
-                  </select>
-                </Field>
-                <Field label="Número"><input type="number" name="numero" defaultValue={e.numero ?? ""} className="input" /></Field>
-              </div>
-              <div className="grid grid-cols-2 gap-3">
-                <Field label="Diária (R$)"><input name="valor_diaria" inputMode="decimal" defaultValue={e.valor_diaria ?? ""} placeholder="280,00" className="input" /></Field>
-                <Field label="Capacidade"><input type="number" min={1} name="capacidade" defaultValue={e.capacidade ?? 2} className="input" /></Field>
-              </div>
-              <Field label="Descrição"><input name="descricao" defaultValue={e.descricao ?? ""} className="input" /></Field>
-              <Field label="Cor do card"><input type="color" name="cor" defaultValue={e.cor ?? "#1F4639"} className="h-10 w-16 cursor-pointer rounded-lg border border-pine-100 bg-white p-1" /></Field>
-              <div className="flex gap-2">
-                <SubmitButton label={editando ? "Salvar" : "Cadastrar"} className="btn-brass" />
-                {editando && <a href="/acomodacoes" className="btn-ghost">Cancelar</a>}
-              </div>
-            </form>
+            <AcomodacaoForm tipos={tipos || []} initial={editando ? e : null} />
           </details>
 
           <details className="card group p-5">
             <summary className="flex cursor-pointer list-none items-center gap-2 font-display text-lg font-semibold text-pine-950">
               <Layers size={18} className="text-brass-500" /> Tipos de acomodação
             </summary>
-            <form action={saveTipoAcomodacao} className="mt-4 flex gap-2">
-              <input name="nome" required placeholder="Novo tipo…" className="input flex-1" />
-              <SubmitButton label="Adicionar" className="btn-primary" />
-            </form>
+            <TipoAcomodacaoForm />
             <ul className="mt-3 divide-y divide-pine-100">
               {(tipos || []).map((t: any) => (
                 <li key={t.id} className="flex items-center justify-between py-2 text-sm">
