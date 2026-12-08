@@ -111,8 +111,9 @@ export async function GET(request: NextRequest) {
   if (p.get("tipo") === "dre") {
     const de = /^\d{4}-\d{2}-\d{2}$/.test(p.get("de") || "") ? p.get("de")! : new Date(new Date().getFullYear(), new Date().getMonth(), 1).toLocaleDateString("sv-SE");
     const ate = /^\d{4}-\d{2}-\d{2}$/.test(p.get("ate") || "") ? p.get("ate")! : new Date().toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" });
+    const comp = p.get("comp") === "checkin" ? "checkin" : "checkout";
     const fmt2 = (n: number) => n.toFixed(2).replace(".", ",");
-    const { data: finR } = await supabase.from("reservas").select("valor_total, valor_pago").eq("status", "checkout").gte("checkout", de).lte("checkout", ate);
+    const { data: finR } = await supabase.from("reservas").select("valor_total, valor_pago").eq("status", "checkout").gte(comp, de).lte(comp, ate);
     const { data: cons } = await supabase.from("consumo").select("total").gte("created_at", `${de}T00:00:00`).lte("created_at", `${ate}T23:59:59`);
     const despesasRes = await supabase.from("despesas").select("categoria, descricao, valor, data").gte("data", de).lte("data", ate).order("data");
     const receitaHosp = ((finR || []) as any[]).reduce((s, r) => s + Number(r.valor_total), 0);
@@ -130,7 +131,7 @@ export async function GET(request: NextRequest) {
       return /[;"\n]/.test(s) ? `"${s}"` : s;
     };
     const lines = [
-      "DRE simplificado;" + de + " a " + ate,
+      `DRE simplificado (${comp === "checkin" ? "check-in" : "check-out"});${de} a ${ate}`,
       "Linha;Valor (R$)",
       `Receita de hospedagem (faturado);${fmt2(receitaHosp)}`,
       `Receita de consumos (frigobar/bar);${fmt2(receitaConsumo)}`,
@@ -148,7 +149,7 @@ export async function GET(request: NextRequest) {
     return new NextResponse(csv, {
       headers: {
         "Content-Type": "text/csv; charset=utf-8",
-        "Content-Disposition": `attachment; filename="dre-${de}-a-${ate}.csv"`,
+        "Content-Disposition": `attachment; filename="dre-${comp}-${de}-a-${ate}.csv"`,
       },
     });
   }
@@ -220,11 +221,12 @@ export async function GET(request: NextRequest) {
   const de = /^\d{4}-\d{2}-\d{2}$/.test(p.get("de") || "") ? p.get("de")! : "1970-01-01";
   const ate = /^\d{4}-\d{2}-\d{2}$/.test(p.get("ate") || "") ? p.get("ate")! : "2999-12-31";
   const status = p.get("status") || "";
+  const comp = p.get("comp") === "checkout" ? "checkout" : "checkin";
 
   let query = supabase
     .from("reservas")
     .select("id, checkin, checkout, diarias, valor_total, valor_pago, status, observacoes, acomodacoes(nome), clientes(nome, cpf), formas_pagamento(nome)")
-    .gte("checkin", de).lte("checkin", ate).order("checkin");
+    .gte(comp, de).lte(comp, ate).order(comp);
   if (status) query = query.eq("status", status);
   const { data } = await query;
 
@@ -246,7 +248,7 @@ export async function GET(request: NextRequest) {
   return new NextResponse(csv, {
     headers: {
       "Content-Type": "text/csv; charset=utf-8",
-      "Content-Disposition": `attachment; filename="relatorio-reservas-${de}-a-${ate}.csv"`,
+      "Content-Disposition": `attachment; filename="relatorio-reservas-${comp}-${de}-a-${ate}.csv"`,
     },
   });
 }

@@ -7,19 +7,21 @@ import PrintButton from "@/components/PrintButton";
 export const dynamic = "force-dynamic";
 
 export default async function RelatoriosPage(
-  props: { searchParams: Promise<{ ok?: string; erro?: string; de?: string; ate?: string; status?: string }> }
+  props: { searchParams: Promise<{ ok?: string; erro?: string; de?: string; ate?: string; status?: string; comp?: string }> }
 ) {
   const searchParams = await props.searchParams;
   const supabase = await supabaseServer();
   const de = /^\d{4}-\d{2}-\d{2}$/.test(searchParams.de || "") ? searchParams.de! : new Date(new Date().getFullYear(), new Date().getMonth(), 1).toLocaleDateString("sv-SE");
   const ate = /^\d{4}-\d{2}-\d{2}$/.test(searchParams.ate || "") ? searchParams.ate! : hojeISO();
   const status = searchParams.status || "";
+  const comp = searchParams.comp === "checkout" ? "checkout" : "checkin";
+  const compLabel = comp === "checkout" ? "check-out" : "check-in";
 
   let query = supabase
     .from("reservas")
     .select("id, checkin, checkout, diarias, valor_total, valor_pago, status, acomodacoes(nome), clientes(nome, cpf), formas_pagamento(nome)")
-    .gte("checkin", de).lte("checkin", ate)
-    .order("checkin");
+    .gte(comp, de).lte(comp, ate)
+    .order(comp);
   if (status) query = query.eq("status", status);
   const { data: rows } = await query;
   const list = (rows || []) as any[];
@@ -152,7 +154,7 @@ export default async function RelatoriosPage(
         title="Relatórios"
         subtitle="Reservas por período · exportação CSV e impressão"
         actions={
-          <a href={`/api/relatorio?de=${de}&ate=${ate}${status ? `&status=${status}` : ""}`} className="btn-brass">
+          <a href={`/api/relatorio?de=${de}&ate=${ate}${status ? `&status=${status}` : ""}&comp=${comp}`} className="btn-brass">
             <FileDown size={16} /> Exportar CSV
           </a>
         }
@@ -171,13 +173,19 @@ export default async function RelatoriosPage(
             <option value="cancelada">Canceladas</option>
           </select>
         </label>
+        <label><span className="label">Competência</span>
+          <select name="comp" defaultValue={comp} className="input">
+            <option value="checkin">Check-in</option>
+            <option value="checkout">Check-out</option>
+          </select>
+        </label>
         <button className="btn-primary">Gerar</button>
         <PrintButton />
       </form>
 
       <p className="mb-3 text-sm text-pine-700">
         <strong>{list.length}</strong> reserva(s) · <strong>{totalDiarias}</strong> diária(s) · Faturado: <strong>{fmtMoeda(totalFaturado)}</strong> · Recebido: <strong>{fmtMoeda(totalRecebido)}</strong>
-        <span className="mt-0.5 block text-[10px] font-normal text-pine-600/70">Competência desta tela: <strong>data de check-in</strong>. Para o resultado financeiro (receitas & despesas) veja <a href="/financeiro" className="underline underline-offset-2 hover:text-pine-800">Financeiro / DRE</a>, que usa <strong>check-out</strong> como competência.</span>
+        <span className="mt-0.5 block text-[10px] font-normal text-pine-600/70">Competência desta tela: <strong>{compLabel}</strong> (alterável acima). O <a href={`/financeiro?comp=${comp}`} className="underline underline-offset-2 hover:text-pine-800">Financeiro / DRE</a> usa a mesma competência selecionada — os números batem entre as telas.</span>
       </p>
 
       <div className="card overflow-hidden print:shadow-none">

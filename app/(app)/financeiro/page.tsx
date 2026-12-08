@@ -11,19 +11,21 @@ const DESPESA_CATEGORIAS = ["Limpeza", "Manutenção", "Lavanderia", "Alimentaç
 export const dynamic = "force-dynamic";
 
 export default async function FinanceiroPage(
-  props: { searchParams: Promise<{ mes?: string; ok?: string; erro?: string }> }
+  props: { searchParams: Promise<{ mes?: string; ok?: string; erro?: string; comp?: string }> }
 ) {
   const searchParams = await props.searchParams;
   const supabase = await supabaseServer();
   const mes = /^\d{4}-\d{2}$/.test(searchParams.mes || "")
     ? searchParams.mes!
     : new Date().toLocaleDateString("sv-SE").slice(0, 7);
+  const comp = searchParams.comp === "checkin" ? "checkin" : "checkout";
+  const compLabel = comp === "checkin" ? "check-in" : "check-out";
   const [y, m] = mes.split("-").map(Number);
   const inicio = `${mes}-01`;
   const fim = new Date(y, m, 0).toISOString().slice(0, 10);
 
   const [{ data: reservas }, { data: formas }, { data: consumos }, despesasRes] = await Promise.all([
-    supabase.from("reservas").select("checkout, valor_total, valor_pago, diarias, forma_pagamento_id").eq("status", "checkout").gte("checkout", inicio).lte("checkout", fim),
+    supabase.from("reservas").select("checkout, checkin, valor_total, valor_pago, diarias, forma_pagamento_id").eq("status", "checkout").gte(comp, inicio).lte(comp, fim),
     supabase.from("formas_pagamento").select("id, nome"),
     supabase.from("consumo").select("total, created_at").gte("created_at", `${inicio}T00:00:00`).lte("created_at", `${fim}T23:59:59`),
     supabase.from("despesas").select("id, data, categoria, descricao, valor").gte("data", inicio).lte("data", fim).order("data", { ascending: false }),
@@ -47,7 +49,7 @@ export default async function FinanceiroPage(
 
   // receita por dia
   const porDia = new Map<number, number>();
-  for (const r of rows) porDia.set(Number(String(r.checkout).split("-")[2]), (porDia.get(Number(String(r.checkout).split("-")[2])) || 0) + Number(r.valor_pago));
+  for (const r of rows) porDia.set(Number(String(r[comp]).split("-")[2]), (porDia.get(Number(String(r[comp]).split("-")[2])) || 0) + Number(r.valor_pago));
   const chartDias = [...porDia.entries()].sort((a, b) => a[0] - b[0]).map(([d, total]) => ({ dia: String(d).padStart(2, "0"), total }));
 
   // recebido por forma de pagamento
@@ -59,10 +61,14 @@ export default async function FinanceiroPage(
     <>
       <PageHeader
         title="Financeiro"
-        subtitle="Receitas por competência de check-out"
+        subtitle={`Receitas por competência de ${compLabel}`}
         actions={
-          <form method="get" className="flex items-center gap-2">
+          <form method="get" className="flex flex-wrap items-center gap-2">
             <input type="month" name="mes" defaultValue={mes} className="input" />
+            <select name="comp" defaultValue={comp} className="input" aria-label="Competência">
+              <option value="checkout">Competência: check-out</option>
+              <option value="checkin">Competência: check-in</option>
+            </select>
             <button className="btn-primary">Ver</button>
           </form>
         }
@@ -96,9 +102,9 @@ export default async function FinanceiroPage(
               <table className="w-full min-w-[640px]">
                 <thead className="bg-pine-100/50"><tr><th className="th">Check-out</th><th className="th">Diárias</th><th className="th">Faturado</th><th className="th">Recebido</th><th className="th">Pendente</th></tr></thead>
                 <tbody className="divide-y divide-pine-100">
-                  {rows.sort((a, b) => String(a.checkout).localeCompare(String(b.checkout))).map((r, i) => (
+                  {rows.sort((a, b) => String(a[comp]).localeCompare(String(b[comp]))).map((r, i) => (
                     <tr key={i} className="hover:bg-[#F4F8F5]">
-                      <td className="td">{String(r.checkout).split("-").reverse().join("/")}</td>
+                      <td className="td">{String(r[comp]).split("-").reverse().join("/")}</td>
                       <td className="td">{r.diarias}</td>
                       <td className="td">{fmtMoeda(r.valor_total)}</td>
                       <td className="td text-emerald-700">{fmtMoeda(r.valor_pago)}</td>
@@ -118,7 +124,7 @@ export default async function FinanceiroPage(
             <h2 className="font-display text-lg font-semibold text-pine-950">DRE simplificado — {mes.split("-").reverse().join("/")}</h2>
             <p className="text-[11px] text-pine-600/80">Competência: hóspedes com check-out no mês · consumos por data de consumo · despesas lançadas no período</p>
           </div>
-          <a href={`/api/relatorio?tipo=dre&de=${inicio}&ate=${fim}`} className="btn-ghost !px-3 !py-1.5 text-xs"><FileDown size={14} /> Exportar CSV</a>
+          <a href={`/api/relatorio?tipo=dre&de=${inicio}&ate=${fim}&comp=${comp}`} className="btn-ghost !px-3 !py-1.5 text-xs"><FileDown size={14} /> Exportar CSV</a>
         </div>
         <div className="grid gap-0 lg:grid-cols-3">
           {/* Receitas */}
