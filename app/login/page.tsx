@@ -3,7 +3,7 @@ import Image from "next/image";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { supabaseBrowser } from "@/lib/supabase/client";
-import { Loader2, LogIn, KeyRound } from "lucide-react";
+import { Loader2, LogIn, KeyRound, Mail, ArrowLeft } from "lucide-react";
 
 function LogoMark({ className = "h-16 w-16" }: { className?: string }) {
   return (
@@ -21,6 +21,24 @@ export default function LoginPage() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [resetMode, setResetMode] = useState(false);
+  const [resetEmail, setResetEmail] = useState("");
+  const [resetMsg, setResetMsg] = useState<string | null>(null);
+  const [resetLoading, setResetLoading] = useState(false);
+
+  async function onReset(e: React.FormEvent) {
+    e.preventDefault();
+    setResetLoading(true);
+    setResetMsg(null);
+    const origin = window.location.origin;
+    const { error } = await supabaseBrowser().auth.resetPasswordForEmail(resetEmail.trim(), {
+      redirectTo: `${origin}/auth/callback?next=/redefinir-senha`,
+    });
+    // Mensagem sempre igual — não revelar se o e-mail existe (evita enumeração de contas).
+    setResetMsg("Se esse e-mail estiver cadastrado, você receberá um link de recuperação em instantes.");
+    if (error) console.error("[recover] resetPasswordForEmail:", error.message);
+    setResetLoading(false);
+  }
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -85,6 +103,7 @@ export default function LoginPage() {
             <h1 className="mt-3 font-display text-4xl font-semibold text-cream sm:text-5xl">Pousada<br className="sm:hidden" /> do Sossego</h1>
           </div>
 
+          {!resetMode && (
           <form
             onSubmit={onSubmit}
             className="rounded-2xl border border-pine-800 bg-pine-900/80 p-6 shadow-2xl backdrop-blur sm:p-7"
@@ -124,10 +143,54 @@ export default function LoginPage() {
               {loading ? "Abrindo o portão…" : "Entrar"}
             </button>
 
-            <p className="mt-4 flex items-center justify-center gap-1.5 text-center text-[11px] text-cream/35">
-              <KeyRound size={12} /> Esqueceu a senha? Fale com o administrador da casa.
-            </p>
+            <button
+              type="button"
+              onClick={() => { setResetMode(true); setError(null); setResetEmail(email); }}
+              className="mt-4 flex w-full items-center justify-center gap-1.5 text-center text-[11px] text-cream/50 transition hover:text-cream/80"
+            >
+              <KeyRound size={12} /> Esqueceu a senha? Enviar link de recuperação
+            </button>
           </form>
+          )}
+
+          {resetMode && (
+            <form
+              onSubmit={onReset}
+              className="rounded-2xl border border-pine-800 bg-pine-900/80 p-6 shadow-2xl backdrop-blur sm:p-7"
+            >
+              <p className="mb-5 text-center text-sm text-cream/60">
+                Informe o e-mail da equipe — enviaremos um link para criar uma nova senha.
+              </p>
+              {resetMsg && (
+                <div role="status" className="mb-4 rounded-xl border border-emerald-400/30 bg-emerald-500/10 px-4 py-2.5 text-sm font-medium text-emerald-300">
+                  {resetMsg}
+                </div>
+              )}
+              <label className="mb-4 block">
+                <span className="label !text-brass-300/80">E-mail</span>
+                <input
+                  type="email" required autoComplete="email" inputMode="email"
+                  value={resetEmail} onChange={(e) => setResetEmail(e.target.value)}
+                  className="w-full rounded-xl border border-pine-700 bg-pine-950/60 px-3.5 py-2.5 text-sm text-cream outline-none transition placeholder:text-cream/25 focus:border-brass-400 focus:ring-2 focus:ring-brass-400/25"
+                  placeholder="voce@pousadasossego.com.br"
+                />
+              </label>
+              <button
+                type="submit" disabled={resetLoading}
+                className="btn mt-2 w-full bg-brass-400 py-3 text-[15px] font-bold text-pine-950 shadow-lg transition hover:bg-brass-300 disabled:opacity-60"
+              >
+                {resetLoading ? <Loader2 size={19} className="animate-spin" /> : <Mail size={19} />}
+                {resetLoading ? "Enviando…" : "Enviar link de recuperação"}
+              </button>
+              <button
+                type="button"
+                onClick={() => { setResetMode(false); setResetMsg(null); }}
+                className="mt-4 flex w-full items-center justify-center gap-1.5 text-center text-[11px] text-cream/50 transition hover:text-cream/80"
+              >
+                <ArrowLeft size={12} /> Voltar para o login
+              </button>
+            </form>
+          )}
 
           <p className="mt-6 text-center text-[10px] uppercase tracking-widest text-cream/30">
             Acesso restrito à equipe autorizada · LGPD — dados tratados com sigilo

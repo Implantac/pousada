@@ -18,6 +18,9 @@ export async function proxy(request: NextRequest) {
   // Assets PWA são públicos (não contêm dados); o app em si continua protegido pelo login.
   if (path === "/manifest.webmanifest" || path === "/sw.js") return response;
 
+  // Recuperação de senha: callback PKCE + página de nova senha precisam ser públicos.
+  if (path.startsWith("/auth/callback") || path.startsWith("/redefinir-senha")) return response;
+
   const supabase = createServerClient(url, key, {
     cookies: {
       getAll() {

@@ -32,6 +32,29 @@ async function audit(supabase: any, userId: string | undefined, acao: string, ta
   }
 }
 
+// Baixa/estorno automático de estoque para consumos de frigobar (migration 0006).
+async function debitarEstoque(supabase: any, estoqueItemId: number, quantidade: number, reservaId: number, userId?: string): Promise<{ ok?: true; erro?: string }> {
+  const { data: item } = await supabase.from("itens_estoque").select("nome, quantidade").eq("id", estoqueItemId).maybeSingle();
+  if (!item) return { erro: "Item de estoque vinculado não encontrado." };
+  const atual = Number(item.quantidade);
+  if (atual < quantidade) {
+    return { erro: `Estoque insuficiente de ${item.nome} (disponível: ${atual}, pedido: ${quantidade}).` };
+  }
+  const novo = Number((atual - quantidade).toFixed(2));
+  const { error } = await supabase.from("itens_estoque").update({ quantidade: novo }).eq("id", estoqueItemId);
+  if (error) return { erro: errMsg(error) };
+  await supabase.from("movimentacoes_estoque").insert({ item_id: estoqueItemId, tipo: "saida", quantidade, motivo: `Frigobar — reserva #${reservaId}`, created_by: userId ?? null });
+  return { ok: true };
+}
+
+async function estornarEstoque(supabase: any, estoqueItemId: number, quantidade: number, motivo: string, userId?: string) {
+  const { data: item } = await supabase.from("itens_estoque").select("nome, quantidade").eq("id", estoqueItemId).maybeSingle();
+  if (!item) return;
+  const novo = Number((Number(item.quantidade) + quantidade).toFixed(2));
+  await supabase.from("itens_estoque").update({ quantidade: novo }).eq("id", estoqueItemId);
+  await supabase.from("movimentacoes_estoque").insert({ item_id: estoqueItemId, tipo: "entrada", quantidade, motivo, created_by: userId ?? null });
+}
+
 const ok = (path: string, msg: string): never => redirect(`${path}?ok=${encodeURIComponent(msg)}`);
 const fail = (path: string, msg: string): never => redirect(`${path}?erro=${encodeURIComponent(msg)}`);
 const errMsg = (e: unknown) => (e instanceof Error ? e.message : String(e)).slice(0, 180);
@@ -320,9 +343,14 @@ export async function saveItemFrigobar(formData: FormData) {
   const { supabase, user } = await getCtx();
   if (!user) redirect("/login");
   const id = String(formData.get("id") || "");
-  const payload = {
+  // migration 0006: vínculo opcional com item de estoque (probe — app segue funcionando sem a migration)
+  const vinculoProbe = await supabase.from("itens_frigobar").select("estoque_item_id").limit(1);
+  const vinculoDisponivel = !vinculoProbe.error;
+  const estoqueVinculado = vinculoDisponivel && formData.get("estoque_item_id") ? Number(formData.get("estoque_item_id")) : null;
+  const payload: Record<string, unknown> = {
     nome: String(formData.get("nome") || "").trim(),
     valor: parseMoeda(formData.get("valor")),
+    ...(vinculoDisponivel ? { estoque_item_id: estoqueVinculado } : {}),
   };
   if (!payload.nome) fail("/frigobar", "Nome do item é obrigatório.");
   const { error } = id
@@ -352,14 +380,28 @@ export async function addConsumoItem(formData: FormData) {
   const item_id = Number(formData.get("item_id"));
   const quantidade = clampInt(formData.get("quantidade"), 1);
   if (!reserva_id || !item_id) fail("/frigobar", "Reserva e item são obrigatórios.");
-  const { data: item } = await supabase.from("itens_frigobar").select("nome, valor").eq("id", item_id).maybeSingle();
+  // migration 0006: consumo guarda estoque_item_id quando o item tem baixa vinculada
+  const vinculoProbe = await supabase.from("consumo").select("estoque_item_id").limit(1);
+  const vinculoDisponivel = !vinculoProbe.error;
+  const itemSelect = vinculoDisponivel ? "nome, valor, estoque_item_id" : "nome, valor";
+  const { data: item }: { data: any } = await supabase.from("itens_frigobar").select(itemSelect as any).eq("id", item_id).maybeSingle();
   if (!item) {
     fail("/frigobar", "Item não encontrado.");
     return;
   }
+  const estoqueItemId = vinculoDisponivel ? (Number((item as any).estoque_item_id) || null) : null;
+  // baixa ANTES de lançar — sem estoque suficiente, nada é registrado
+  if (estoqueItemId) {
+    const debito = await debitarEstoque(supabase, estoqueItemId, quantidade, reserva_id, user.id);
+    if (debito.erro) fail("/frigobar", debito.erro);
+  }
   const { error } = await supabase.from("consumo").insert({
     reserva_id, descricao: item.nome, quantidade, valor_unitario: item.valor,
+    ...(estoqueItemId ? { estoque_item_id: estoqueItemId } : {}),
   });
+  if (error && estoqueItemId) {
+    await estornarEstoque(supabase, estoqueItemId, quantidade, `Estorno após falha no lançamento (reserva #${reserva_id})`, user.id);
+  }
   if (error) fail("/frigobar", errMsg(error));
   await audit(supabase, user.id, "cadastro", "consumo", `+${quantidade}x ${item.nome} na reserva #${reserva_id}`);
   revalidatePath("/frigobar");
@@ -385,8 +427,12 @@ export async function deleteConsumo(formData: FormData) {
   const { supabase, user } = await getCtx();
   if (!user) redirect("/login");
   const id = Number(formData.get("id"));
+  const { data: row } = await supabase.from("consumo").select("quantidade, estoque_item_id").eq("id", id).maybeSingle();
   const { error } = await supabase.from("consumo").delete().eq("id", id);
   if (error) fail("/frigobar", errMsg(error));
+  if (row?.estoque_item_id) {
+    await estornarEstoque(supabase, Number(row.estoque_item_id), Number(row.quantidade), `Estorno: consumo #${id} removido`, user.id);
+  }
   await audit(supabase, user.id, "exclusão", "consumo", `Consumo #${id} removido`);
   revalidatePath("/frigobar");
   ok("/frigobar", "Consumo removido.");

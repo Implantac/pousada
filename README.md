@@ -30,6 +30,7 @@ Sistema de gestão hoteleira em produção, reescrito do legado PHP para uma sta
 | Logs | `/logs` | Auditoria administrativa + exportação CSV (somente admin) |
 | Administração | `/admin` | Funcionários (nível 1/2), reset de senha, ativação/desativação |
 | Configurações | `/configuracoes` | Dados do estabelecimento, logo e upload (Storage) |
+| Recuperação | `/login` → `/auth/callback` → `/redefinir-senha` | Self-service "Esqueci a senha" via e-mail (Supabase Auth, PKCE) |
 | Pré-check-in | `/pre-checkin/[token]` | Link público sem login, validação por token de reserva |
 | Recibo | `/recibo/[id]` | Recibo imprimível por reserva |
 
@@ -46,6 +47,8 @@ Sistema de gestão hoteleira em produção, reescrito do legado PHP para uma sta
 - **Segurança HTTP** — headers `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`; `poweredByHeader` desligado.
 - **Zero segredos no repositório** — credenciais somente em `.env.local` / variáveis da Vercel.
 - **PWA** — `app/manifest.ts`, ícones any/maskable e Apple Touch Icon; service worker somente para assets estáticos (nunca cacheia páginas/APIs); `robots: noindex` (sistema interno).
+- **Recuperação de senha** — fluxo PKCE completo: o link do e-mail cai em `/auth/callback`, troca o código por sessão e segue para `/redefinir-senha`. Requer `/auth/callback` liberado no proxy e nas Redirect URLs do Supabase Auth.
+- **Frigobar ↔ Estoque** — itens do frigobar podem ser vinculados a um item de estoque (migration `0006`); lançamento de consumo debita a quantidade e a remoção estorna automaticamente.
 
 ---
 
@@ -70,6 +73,8 @@ npm run dev                  # http://localhost:3000
 1. Crie o projeto em [supabase.com](https://supabase.com).
 2. No **SQL Editor**, rode as migrations de `supabase/migrations/` na ordem numérica.
 3. Crie o usuário admin inicial (abaixo) e **troque a senha no primeiro acesso**.
+4. Em **Authentication → URL Configuration**, adicione `https://<dominio>/auth/callback` às **Redirect URLs** (necessário para o fluxo "Esqueci a senha").
+5. **Backups**: o plano free do Supabase não tem backups automáticos — veja `docs/backup-2026-12-08.md` para o procedimento de exportação manual e as opções (GitHub Action com `pg_dump` ou Pro).
 
 ### Criar o admin inicial
 
@@ -135,8 +140,10 @@ app/
     busca/              # ⌘K (nome, CPF, reserva #, acomodação)
     relatorio/          # CSV (reservas, financeiro, logs — logs só admin)
     pre-checkin/        # API pública por token
-    health/             # health check público
-  login/                # acesso público
+    health/             # health check público (alcançabilidade do Auth, sem contagens)
+  login/                # acesso público (+ "Esqueci a senha")
+  auth/callback/        # troca de código PKCE → sessão (recuperação de senha)
+  redefinir-senha/      # página pública para criar a nova senha
   pre-checkin/[token]/  # formulário público
   manifest.ts           # PWA manifest
   global-error.tsx      # boundary raiz
