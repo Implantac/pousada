@@ -3,8 +3,9 @@ export const fmtMoeda = (v: number | null | undefined) =>
 
 export const fmtData = (d: string | null | undefined) => {
   if (!d) return "—";
-  const [y, m, day] = d.split("-");
-  if (!y || !m || !day) return d;
+  const match = String(d).match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!match) return d;
+  const [, y, m, day] = match;
   return `${day}/${m}/${y}`;
 };
 

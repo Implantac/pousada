@@ -38,7 +38,7 @@ Sistema de gestão hoteleira em produção, reescrito do legado PHP para uma sta
 ## Qualidade e engenharia
 
 - **Typecheck estrito** (`npm run typecheck`, `strict: true`) — previsto no CI; a build de produção também valida tipos.
-- **CI no GitHub Actions** (`.github/workflows/ci.yml`) — `npm ci` → typecheck → `next build` em cada push/PR.
+- **CI no GitHub Actions** (`.github/workflows/ci.yml`) — `npm ci` → typecheck → testes → `next build` em cada push/PR.
 - **Error boundaries** — `app/(app)/error.tsx` para a área logada e `app/global-error.tsx` para falhas na raiz.
 - **Loading states** — skeletons shimmer nas rotas principais (`app/(app)/loading.tsx` e afins).
 - **Acessibilidade pragmática** — `aria-label` em ícones, foco visível, navegação por teclado (⌘K, Escape), `role="status"/"alert"`.
@@ -93,7 +93,8 @@ select id, 'Administrador', email, 1, true from auth.users where email = 'admin@
 | `npm run build` | Build de produção (valida TypeScript) |
 | `npm start` | Sobe a build na porta 3000 |
 | `npm run typecheck` | `tsc --noEmit` (estrito) |
-| `npm run ci` | `typecheck` + `build` — mesmo portão do GitHub Actions |
+| `npm test` | Testes unitários Vitest (moeda, datas, WhatsApp) |
+| `npm run ci` | `typecheck` + testes + `build` — mesmo portão do GitHub Actions |
 
 ---
 
@@ -169,7 +170,7 @@ supabase/migrations/    # schema + RLS + buckets/policies + seeds
 
 ## Roadmap sugerido
 
-1. **Testes E2E** (Playwright) cobrindo login → reserva → check-in → check-out → financeiro.
+1. **Testes E2E** (Playwright) cobrindo login → reserva → check-in → check-out → financeiro (a camada unitária já cobre regras de moeda/data/WhatsApp).
 2. **RLS policy review** documentada por tabela (checkpoint trimestral).
 3. **Backup automatizado** do Supabase (PITR se o plano permitir) + simulação de restore.
 4. **Notificações** (WhatsApp/e-mail) transacionais via edge function com opt-out.
