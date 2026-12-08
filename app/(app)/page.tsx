@@ -5,7 +5,8 @@ import { PageHeader, StatCard, StatusBadge, EmptyState } from "@/components/ui";
 import { ReceitaDiariaChart } from "@/components/charts";
 import { setReservaStatus } from "./actions";
 import ConfirmCheckoutButton from "@/components/ConfirmCheckoutButton";
-import { BedDouble, ArrowRightToLine, ArrowLeftToLine, DoorOpen, Percent, Plus, Banknote, Gauge, TrendingUp, CalendarRange, ChevronRight, AlertTriangle, CheckCircle2, Wallet, Sparkles } from "lucide-react";
+import { whatsappLink, msgConfirmacaoReserva, msgLembreteCheckout } from "@/lib/whatsapp";
+import { BedDouble, ArrowRightToLine, ArrowLeftToLine, DoorOpen, Percent, Plus, Banknote, Gauge, TrendingUp, CalendarRange, ChevronRight, AlertTriangle, CheckCircle2, Wallet, Sparkles, MessageCircle } from "lucide-react";
 
 export const dynamic = "force-dynamic";
 
@@ -32,9 +33,9 @@ export default async function DashboardPage() {
   const [{ count: totalAcom }, { data: emCasa }, { data: checkins }, { data: checkouts }, { data: ultimas }, { data: revenueRows }, { data: mesRows }, { data: prevRows }, { data: proximas7 }, { data: previstas30 }, { data: indisponiveis }] =
     await Promise.all([
       supabase.from("acomodacoes").select("*", { count: "exact", head: true }).eq("ativo", true),
-      supabase.from("reservas").select("id, acomodacoes(nome), clientes(nome)").eq("status", "checkin"),
-      supabase.from("reservas").select("id, acomodacoes(nome), clientes(nome)").eq("status", "reservada").eq("checkin", hoje),
-      supabase.from("reservas").select("id, acomodacoes(nome), clientes(nome), valor_total, valor_pago").eq("status", "checkin").eq("checkout", hoje),
+      supabase.from("reservas").select("id, acomodacoes(nome), clientes(nome, celular, telefone)").eq("status", "checkin"),
+      supabase.from("reservas").select("id, acomodacoes(nome), clientes(nome, celular, telefone), valor_total, diarias, checkout, precheckin_token").eq("status", "reservada").eq("checkin", hoje),
+      supabase.from("reservas").select("id, acomodacoes(nome), clientes(nome, celular, telefone), valor_total, valor_pago").eq("status", "checkin").eq("checkout", hoje),
       supabase.from("reservas").select("id, checkin, checkout, valor_total, status, acomodacoes(nome), clientes(nome)")
         .order("created_at", { ascending: false }).limit(6),
       supabase.from("reservas").select("checkout, valor_pago").eq("status", "checkout")
@@ -43,7 +44,7 @@ export default async function DashboardPage() {
         .gte("checkout", mesInicio).lt("checkout", nextMes),
       supabase.from("reservas").select("valor_pago").eq("status", "checkout")
         .gte("checkout", prevMes).lt("checkout", mesInicio),
-      supabase.from("reservas").select("id, checkin, valor_pago, acomodacoes(nome), clientes(nome)")
+      supabase.from("reservas").select("id, checkin, checkout, valor_pago, valor_total, diarias, precheckin_token, acomodacoes(nome), clientes(nome, celular, telefone)")
         .eq("status", "reservada").gt("checkin", hoje).lte("checkin", new Date(Date.now() + 7 * 864e5).toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" }))
         .order("checkin", { ascending: true }).limit(8),
       supabase.from("reservas").select("diarias, valor_total")
@@ -96,6 +97,26 @@ export default async function DashboardPage() {
     if (dayMap.has((r as any).checkout)) dayMap.set((r as any).checkout, (dayMap.get((r as any).checkout) || 0) + Number((r as any).valor_pago));
   }
   const chartData = [...dayMap.entries()].map(([d, total]) => ({ dia: fmtData(d).slice(0, 5), total }));
+
+  // WhatsApp 1 clique — fila do dia (mesmos templates da tela Reservas)
+  const base = "https://pousada-sossego.vercel.app";
+  const waChegada = (r: any) => {
+    const cli = r.clientes ?? {};
+    const nome = (cli.nome ?? "hóspede").split(" ")[0];
+    const preCheckinUrl = r.precheckin_token ? `${base}/pre-checkin/${r.precheckin_token}` : null;
+    return whatsappLink(cli.celular || cli.telefone, msgConfirmacaoReserva({ nome, id: r.id, checkin: fmtData(r.checkin ?? hoje), checkout: fmtData(r.checkout), diarias: Number(r.diarias) || 0, acomodacao: r.acomodacoes?.nome, total: fmtMoeda(r.valor_total), preCheckinUrl }));
+  };
+  const waSaida = (r: any) => {
+    const nome = (r.clientes?.nome ?? "hóspede").split(" ")[0];
+    return whatsappLink(r.clientes?.celular || r.clientes?.telefone, msgLembreteCheckout({ nome, checkout: fmtData(r.checkout) }));
+  };
+  const WaButton = ({ href }: { href: string | null }) =>
+    href ? (
+      <a href={href} target="_blank" rel="noreferrer" title="Enviar WhatsApp" aria-label="Enviar WhatsApp"
+         className="rounded-lg border border-emerald-200 p-1.5 text-emerald-600 transition hover:bg-emerald-50">
+        <MessageCircle size={14} />
+      </a>
+    ) : null;
 
   return (
     <>
@@ -170,18 +191,24 @@ export default async function DashboardPage() {
               <span className="badge bg-emerald-100 text-emerald-800">{checkins?.length ?? 0}</span>
             </h3>
             <ul className="mt-2 divide-y divide-pine-100">
-              {(checkins || []).map((r: any) => (
-                <li key={r.id} className="flex items-center justify-between gap-2 py-2">
-                  <div className="min-w-0">
-                    <p className="truncate text-[13px] font-semibold text-pine-900">{r.clientes?.nome ?? "Cliente avulso"}</p>
-                    <p className="text-[10px] text-pine-600/70">{r.acomodacoes?.nome}</p>
-                  </div>
-                  <form action={setReservaStatus}>
-                    <input type="hidden" name="id" value={r.id} /><input type="hidden" name="status" value="checkin" />
-                    <button title="Confirmar check-in" className="rounded-lg border border-emerald-200 px-2 py-1.5 text-[10px] font-bold uppercase tracking-wide text-emerald-700 transition hover:bg-emerald-50">Check-in</button>
-                  </form>
-                </li>
-              ))}
+              {(checkins || []).map((r: any) => {
+                const wa = waChegada(r);
+                return (
+                  <li key={r.id} className="flex items-center justify-between gap-2 py-2">
+                    <div className="min-w-0">
+                      <p className="truncate text-[13px] font-semibold text-pine-900">{r.clientes?.nome ?? "Cliente avulso"}</p>
+                      <p className="text-[10px] text-pine-600/70">{r.acomodacoes?.nome}</p>
+                    </div>
+                    <div className="flex shrink-0 items-center gap-1.5">
+                      <WaButton href={wa} />
+                      <form action={setReservaStatus}>
+                        <input type="hidden" name="id" value={r.id} /><input type="hidden" name="status" value="checkin" />
+                        <button title="Confirmar check-in" className="rounded-lg border border-emerald-200 px-2 py-1.5 text-[10px] font-bold uppercase tracking-wide text-emerald-700 transition hover:bg-emerald-50">Check-in</button>
+                      </form>
+                    </div>
+                  </li>
+                );
+              })}
               {(!checkins || checkins.length === 0) && <li className="py-3 text-center text-[11px] text-pine-600/60">Nenhuma chegada pendente.</li>}
             </ul>
           </div>
@@ -200,10 +227,13 @@ export default async function DashboardPage() {
                       <p className="truncate text-[13px] font-semibold text-pine-900">{r.clientes?.nome ?? "Cliente avulso"}</p>
                       <p className="text-[10px] text-pine-600/70">{r.acomodacoes?.nome}{saldo > 0.009 && <span className="ml-1.5 font-semibold text-red-600">saldo {fmtMoeda(saldo)}</span>}</p>
                     </div>
-                    <form action={setReservaStatus}>
-                      <input type="hidden" name="id" value={r.id} /><input type="hidden" name="status" value="checkout" />
-                      <ConfirmCheckoutButton saldo={saldo} title="Check-out" className={`rounded-lg border px-2 py-1.5 text-[10px] font-bold uppercase tracking-wide transition ${saldo > 0.009 ? "border-amber-300 text-amber-800 hover:bg-amber-50" : "border-sky-200 text-sky-700 hover:bg-sky-50"}`}>Check-out</ConfirmCheckoutButton>
-                    </form>
+                    <div className="flex shrink-0 items-center gap-1.5">
+                      <WaButton href={waSaida(r)} />
+                      <form action={setReservaStatus}>
+                        <input type="hidden" name="id" value={r.id} /><input type="hidden" name="status" value="checkout" />
+                        <ConfirmCheckoutButton saldo={saldo} title="Check-out" className={`rounded-lg border px-2 py-1.5 text-[10px] font-bold uppercase tracking-wide transition ${saldo > 0.009 ? "border-amber-300 text-amber-800 hover:bg-amber-50" : "border-sky-200 text-sky-700 hover:bg-sky-50"}`}>Check-out</ConfirmCheckoutButton>
+                      </form>
+                    </div>
                   </li>
                 );
               })}
@@ -223,7 +253,10 @@ export default async function DashboardPage() {
                     <p className="truncate text-[13px] font-semibold text-pine-900">{r.clientes?.nome ?? "Cliente avulso"}</p>
                     <p className="text-[10px] text-pine-600/70">{r.acomodacoes?.nome}</p>
                   </div>
-                  <span className="shrink-0 rounded-lg border border-pine-100 bg-cream px-2 py-1 text-[10px] font-semibold text-pine-800">{fmtData(r.checkin)}</span>
+                  <div className="flex shrink-0 items-center gap-1.5">
+                    <WaButton href={waChegada(r)} />
+                    <span className="shrink-0 rounded-lg border border-pine-100 bg-cream px-2 py-1 text-[10px] font-semibold text-pine-800">{fmtData(r.checkin)}</span>
+                  </div>
                 </li>
               ))}
               {(!proximas7 || proximas7.length === 0) && <li className="py-3 text-center text-[11px] text-pine-600/60">Nenhuma chegada nos próximos 7 dias.</li>}
