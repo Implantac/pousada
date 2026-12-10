@@ -75,6 +75,11 @@ export default async function FinanceiroPage(
       />
       <Banner searchParams={searchParams} />
 
+      <div className="mb-3 flex justify-end">
+        <a href={`/relatorios?comp=${comp}`} className="text-[11px] font-semibold text-pine-700 transition hover:text-pine-900 hover:underline">
+          Ver esta competência em Relatórios →
+        </a>
+      </div>
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
         <StatCard label="Hospedagens no mês" value={rows.length} hint={`${diarias} diárias vendidas`} icon={<Receipt size={18} />} />
         <StatCard label="Valor faturado" value={<span className="text-xl">{fmtMoeda(totalHospedagens)}</span>} hint="soma das reservas finalizadas" icon={<Wallet size={18} />} />
