@@ -150,6 +150,7 @@ export default function LoginPage() {
             >
               <KeyRound size={12} /> Esqueceu a senha? Enviar link de recuperação
             </button>
+            <a href="/privacidade" className="mt-2 block text-center text-[10px] text-cream/35 transition hover:text-cream/60">Privacidade e LGPD</a>
           </form>
           )}
 

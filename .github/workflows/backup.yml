@@ -1,0 +1,47 @@
+name: Backup
+
+on:
+  schedule:
+    - cron: "0 9 * * 0"  # todo domingo 06:00 BRT (UTC-3)
+  workflow_dispatch: {}   # permite rodar manualmente
+
+permissions:
+  contents: read
+
+jobs:
+  pg_dump:
+    name: pg_dump agendado
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Verificar secret
+        id: check
+        run: |
+          if [ -z "${{ secrets.SUPABASE_DB_URL }}" ]; then
+            echo "::notice title=Backup ignorado::Secret SUPABASE_DB_URL não configurado. Veja docs/backup-2026-12-08.md para criar."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Instalar postgresql-client
+        if: steps.check.outputs.skip == 'false'
+        run: sudo apt-get update && sudo apt-get install -y postgresql-client gzip
+
+      - name: Dump do banco
+        if: steps.check.outputs.skip == 'false'
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: |
+          set -euo pipefail
+          STAMP=$(date -u +%Y-%m-%dT%H%M%SZ)
+          pg_dump "$SUPABASE_DB_URL" --no-owner --no-privileges --clean --if-exists | gzip > "backup-${STAMP}.sql.gz"
+          ls -lh backup-*.sql.gz
+
+      - name: Upload do artefato
+        if: steps.check.outputs.skip == 'false'
+        uses: actions/upload-artifact@v4
+        with:
+          name: pg-dump-${{ github.run_id }}
+          path: backup-*.sql.gz
+          retention-days: 30

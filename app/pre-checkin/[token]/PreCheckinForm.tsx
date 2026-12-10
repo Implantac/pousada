@@ -26,6 +26,7 @@ export default function PreCheckinForm({
     chegada: "",
     hospedes: "",
     comentarios: "",
+    empresa: "", // honeypot: humanos não veem este campo
   });
   const [saving, setSaving] = useState(false);
   const [done, setDone] = useState<string | null>(null);
@@ -96,6 +97,18 @@ export default function PreCheckinForm({
         {field("Horário previsto de chegada", "chegada", { placeholder: "ex.: 14h30" })}
         {field("Hóspedes", "hospedes", { placeholder: "ex.: 2 adultos + 1 criança (8 anos)" })}
       </fieldset>
+
+      {/* Honeypot anti-bot: invisível para humanos, preenchido por robôs */}
+      <input
+        type="text"
+        name="empresa"
+        value={form.empresa}
+        onChange={set("empresa")}
+        tabIndex={-1}
+        autoComplete="off"
+        aria-hidden="true"
+        className="pointer-events-none absolute left-[-9999px] h-0 w-0 opacity-0"
+      />
 
       <label className="block">
         <span className="label">Algo que devemos saber?</span>

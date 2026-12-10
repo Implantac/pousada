@@ -21,6 +21,11 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ ok: false, message: "Pedido inválido." }, { status: 400 });
   }
 
+  // Honeypot: bots que preenchem o campo invisível recebem "ok" sem gravar nada
+  if (String(body?.empresa ?? "").trim() !== "") {
+    return NextResponse.json({ ok: true, message: "Recebido. Obrigado!" });
+  }
+
   const token = String(body?.token ?? "").trim();
   if (!UUID_RE.test(token)) {
     return NextResponse.json({ ok: false, message: "Link inválido." }, { status: 400 });

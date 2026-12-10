@@ -1,10 +1,12 @@
 "use client";
+
 import { useEffect } from "react";
+import { reportError } from "@/lib/observability";
 import { AlertTriangle, RotateCcw } from "lucide-react";
 
 export default function Error({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
   useEffect(() => {
-    console.error(error);
+    reportError(error, { area: "app-error-boundary", digest: error?.digest });
   }, [error]);
 
   return (
@@ -16,6 +18,7 @@ export default function Error({ error, reset }: { error: Error & { digest?: stri
         <h2 className="font-display text-2xl font-semibold text-pine-950">Algo saiu do previsto</h2>
         <p className="mt-2 text-sm leading-relaxed text-pine-600/90">
           Não foi possível carregar esta tela agora. Verifique sua conexão e tente de novo.
+          {error?.digest && <span className="mt-1 block text-[10px] text-pine-600/50">código: {error.digest}</span>}
         </p>
         <button onClick={reset} className="btn-primary mx-auto mt-6">
           <RotateCcw size={16} /> Tentar novamente

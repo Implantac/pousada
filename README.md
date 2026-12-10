@@ -28,6 +28,7 @@ Sistema de gestão hoteleira em produção, reescrito do legado PHP para uma sta
 | Financeiro | `/financeiro` | Faturado, recebido, a receber, ADR/RevPAR e formas de pagamento |
 | Relatórios | `/relatorios` | Período customizável, impressão e exportação **CSV** (`/api/relatorio`) |
 | Logs | `/logs` | Auditoria administrativa + exportação CSV (somente admin) |
+| Privacidade | `/privacidade` | Política de Privacidade / LGPD (pública) |
 | Administração | `/admin` | Funcionários (nível 1/2), reset de senha, ativação/desativação |
 | Configurações | `/configuracoes` | Dados do estabelecimento, logo e upload (Storage) |
 | Recuperação | `/login` → `/auth/callback` → `/redefinir-senha` | Self-service "Esqueci a senha" via e-mail (Supabase Auth, PKCE) |
@@ -40,6 +41,12 @@ Sistema de gestão hoteleira em produção, reescrito do legado PHP para uma sta
 
 - **Typecheck estrito** (`npm run typecheck`, `strict: true`) — previsto no CI; a build de produção também valida tipos.
 - **CI no GitHub Actions** (`.github/workflows/ci.yml`) — `npm ci` → typecheck → testes → `next build` em cada push/PR.
+- **Backup semanal** (`.github/workflows/backup.yml`) — `pg_dump` + artifact por 30 dias (requer secret `SUPABASE_DB_URL`); veja `docs/backup-2026-12-08.md`.
+- **Observabilidade** — boundaries e erros de rota geram JSON estruturado via `lib/observability.ts` (Vercel → Logs).
+- **Smoke E2E** — `npm run test:e2e` (Playwright, rotas públicas; `E2E_BASE_URL` para apontar para staging/produção).
+- **Dependabot** — PRs semanais de `npm` e `github-actions` com grupos `next-react` e `supabase`.
+- **LGPD** — `/privacidade` pública, linkada no login e no pré-check-in (`app/privacidade/page.tsx`).
+- **Honeypot anti-bot** no pré-check-in público; **runbook de incidente** e **auditoria de RLS** em `docs/`.
 - **Error boundaries** — `app/(app)/error.tsx` para a área logada e `app/global-error.tsx` para falhas na raiz.
 - **Loading states** — skeletons shimmer nas rotas principais (`app/(app)/loading.tsx` e afins).
 - **Acessibilidade pragmática** — `aria-label` em ícones, foco visível, navegação por teclado (⌘K, Escape), `role="status"/"alert"`.

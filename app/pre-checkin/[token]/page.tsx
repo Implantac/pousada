@@ -78,7 +78,7 @@ export default async function PreCheckinPage(props: { params: Promise<{ token: s
           )}
         </div>
 
-        <p className="mt-4 text-center text-[10px] text-cream/30">Pousada do Sossego · Apucarana/PR · Este link é pessoal — não compartilhe com terceiros.</p>
+        <p className="mt-4 text-center text-[10px] text-cream/30">Pousada do Sossego · Apucarana/PR · Este link é pessoal — não compartilhe com terceiros. <a href="/privacidade" className="underline hover:text-cream/60">Privacidade e LGPD</a></p>
       </main>
     </div>
   );
