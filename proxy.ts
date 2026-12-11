@@ -15,6 +15,9 @@ export async function proxy(request: NextRequest) {
   // Pré-check-in público (link mágico por reserva) — a própria página/API valida o token
   if (path.startsWith("/pre-checkin") || path.startsWith("/api/pre-checkin")) return response;
 
+  // Reserva pública (site) + iCal de ocupação + checkout Pix — sem dados pessoais expostos
+  if (path.startsWith("/reservar") || path.startsWith("/api/reservar") || path.startsWith("/api/ical") || path.startsWith("/api/pix")) return response;
+
   // Assets PWA são públicos (não contêm dados); o app em si continua protegido pelo login.
   if (path === "/manifest.webmanifest" || path === "/sw.js") return response;
 

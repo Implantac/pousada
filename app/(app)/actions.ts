@@ -809,3 +809,84 @@ export async function resetFuncionarioPassword(formData: FormData) {
   revalidatePath("/admin");
   ok("/admin", `Senha de ${alvo?.nome ?? "funcionário"} redefinida.`);
 }
+
+// ================= iCAL (integração com canais Booking/Airbnb) =================
+// Importa manualmente um feed .ics (conteúdo "colado" ou baixado do canal) e cria
+// bloqueios de disponibilidade nas reservas (valor 0, sem cliente). Deduplica por UID.
+export async function importarIcs(formData: FormData) {
+  const { supabase, user } = await requireAdmin();
+  const acomodacao_id = Number(formData.get("acomodacao_id"));
+  const conteudo = String(formData.get("conteudo") || "");
+  if (!Number.isFinite(acomodacao_id) || acomodacao_id <= 0) fail("/configuracoes", "Escolha a acomodação do feed.");
+  if (conteudo.trim().length < 20) fail("/configuracoes", "Cole o conteúdo .ics do feed do canal.");
+  if (conteudo.length > 512 * 1024) fail("/configuracoes", "Feed muito grande (máx. 512 KB).");
+
+  const { parseIcs } = await import("@/lib/ical");
+  let events;
+  try {
+    events = parseIcs(conteudo);
+  } catch {
+    fail("/configuracoes", "Não foi possível ler o feed .ics.");
+    return;
+  }
+  // Ignorar eventos cancelados ou sem período válido
+  events = events.filter((e) => (e.status ?? "") !== "CANCELLED");
+  if (events.length === 0) fail("/configuracoes", "Nenhum evento válido encontrado no feed.");
+
+  const hoje = hojeISO();
+  const validos = events.filter((e) => e.checkout > hoje).slice(0, 300);
+
+  const canalProbe = await supabase.from("reservas").select("canal").limit(1);
+  let criadas = 0, duplicadas = 0, conflitos = 0;
+  const conflitosNomes: string[] = [];
+  for (const evt of validos) {
+    const uidKey = evt.uid ? `uid=${evt.uid}` : `pin=${evt.checkin}..${evt.checkout}`;
+    // Dedup por identificador do canal (ou por período, quando não há UID)
+    const dup = await supabase
+      .from("reservas")
+      .select("id")
+      .eq("acomodacao_id", acomodacao_id)
+      .ilike("observacoes", `[iCal] ${uidKey}%`)
+      .limit(1);
+    if (dup.data && dup.data.length > 0) { duplicadas++; continue; }
+
+    // Conflito com reserva real (não iCal)? Avisa mas ainda assim bloqueia.
+    const confl = await supabase
+      .from("reservas")
+      .select("id")
+      .eq("acomodacao_id", acomodacao_id)
+      .in("status", ["reservada", "checkin"])
+      .lt("checkin", evt.checkout)
+      .gt("checkout", evt.checkin)
+      .not("observacoes", "ilike", "[iCal]%")
+      .limit(1);
+    if (confl.data && confl.data.length > 0) {
+      conflitos++;
+      if (conflitosNomes.length < 3) conflitosNomes.push(`${evt.checkin}→${evt.checkout}`);
+    }
+
+    const diarias = Math.max(1, diffDias(evt.checkin, evt.checkout));
+    const resumo = (evt.summary || "Reserva de canal").replace(/\s+/g, " ").slice(0, 60);
+    const insert: Record<string, unknown> = {
+      acomodacao_id, cliente_id: null,
+      checkin: evt.checkin, checkout: evt.checkout, diarias,
+      valor_total: 0, valor_pago: 0, status: "reservada",
+      observacoes: `[iCal] ${uidKey} ${resumo}`,
+      created_by: user.id,
+    };
+    if (!canalProbe.error) insert.canal = "iCal";
+    const { error } = await supabase.from("reservas").insert(insert);
+    if (error) {
+      console.error("[ical] insert reserva bloqueio falhou:", error);
+      fail("/configuracoes", `Erro ao gravar bloqueio: ${errMsg(error)}`);
+    }
+    criadas++;
+  }
+
+  await audit(supabase, user.id, "cadastro", "reservas", `iCal: ${criadas} bloqueio(s) importado(s) para a acomodação #${acomodacao_id} (${duplicadas} já existiam, ${conflitos} conflito(s)${conflitosNomes.length ? " — " + conflitosNomes.join(", ") : ""})`);
+  revalidatePath("/configuracoes");
+  revalidatePath("/mapa");
+  revalidatePath("/");
+  const passadasTotal = events.length - validos.length;
+  ok("/configuracoes", `iCal: ${criadas} bloqueio(s) criado(s).${duplicadas ? ` ${duplicadas} já existiam.` : ""}${passadasTotal ? ` ${passadasTotal} evento(s) passados/cancelados ignorados.` : ""}${conflitos ? ` ⚠️ ${conflitos} conflito(s) com reservas existentes (${conflitosNomes.join(", ")}) — confira o mapa.` : ""}`);
+}

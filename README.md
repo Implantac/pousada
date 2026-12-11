@@ -33,6 +33,8 @@ Sistema de gestão hoteleira em produção, reescrito do legado PHP para uma sta
 | Configurações | `/configuracoes` | Dados do estabelecimento, logo e upload (Storage) |
 | Recuperação | `/login` → `/auth/callback` → `/redefinir-senha` | Self-service "Esqueci a senha" via e-mail (Supabase Auth, PKCE) |
 | Pré-check-in | `/pre-checkin/[token]` | Link público sem login, validação por token de reserva |
+| Reserva online | `/reservar` · `/api/reservar` | Motor público direto (disponibilidade real, dados da reserva); Pix opcional via Mercado Pago |
+| Canais (iCal) | `/api/ical/[token]` · `/configuracoes` | Exporta ocupação (sem PII) para Booking/Airbnb e importa bloqueios .ics com dedup |
 | Recibo | `/recibo/[id]` | Recibo imprimível por reserva |
 
 ---
@@ -188,8 +190,9 @@ supabase/migrations/    # schema + RLS + buckets/policies + seeds
 
 ## Roadmap sugerido
 
-1. **Testes E2E** (Playwright) cobrindo login → reserva → check-in → check-out → financeiro (a camada unitária já cobre regras de moeda/data/WhatsApp).
-2. **RLS policy review** documentada por tabela (checkpoint trimestral).
-3. **Backup automatizado** do Supabase (PITR se o plano permitir) + simulação de restore.
-4. **Notificações** (WhatsApp/e-mail) transacionais via edge function com opt-out.
-5. **Multi-unidade** e **RBAC por permissão** (nível 3: somente recepção), se o negócio crescer.
+1. ~~**Motor de reservas público** (`/reservar`)~~ — feito; próximo: fechar o loop com **confirmação automática por WhatsApp** (edge function) e cobrança Pix por webhook do Mercado Pago.
+2. **Testes E2E** (Playwright) cobrindo login → reserva → check-in → check-out → financeiro (a camada unitária já cobre regras de moeda/data/WhatsApp).
+3. **RLS policy review** documentada por tabela (checkpoint trimestral).
+4. **Backup automatizado** do Supabase (PITR se o plano permitir) + simulação de restore.
+5. **Notificações** (WhatsApp/e-mail) transacionais via edge function com opt-out.
+6. **Multi-unidade** e **RBAC por permissão** (nível 3: somente recepção), se o negócio crescer.

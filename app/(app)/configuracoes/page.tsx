@@ -4,7 +4,9 @@ import { PageHeader, Banner } from "@/components/ui";
 import SubmitButton from "@/components/SubmitButton";
 import { saveLogo } from "../actions";
 import EstabelecimentoForm from "@/components/EstabelecimentoForm";
+import IcalSync from "@/components/IcalSync";
 import { ImageUp } from "lucide-react";
+import { headers } from "next/headers";
 
 export const dynamic = "force-dynamic";
 
@@ -19,6 +21,11 @@ export default async function ConfiguracoesPage(props: { searchParams: Promise<{
 
   const { data } = await supabase.from("estabelecimento").select("*").limit(1).maybeSingle();
   const e: any = data ?? {};
+  const { data: acomodacoesData } = await supabase.from("acomodacoes").select("id, nome, ativo").order("nome");
+  const h = await headers();
+  const host = h.get("x-forwarded-host") ?? h.get("host") ?? "pousada-sossego.vercel.app";
+  const proto = h.get("x-forwarded-proto") ?? "https";
+  const feedUrl = e?.ical_token ? `${proto}://${host}/api/ical/${e.ical_token}` : null;
 
   return (
     <>
@@ -38,6 +45,8 @@ export default async function ConfiguracoesPage(props: { searchParams: Promise<{
           <SubmitButton label="Enviar logo" className="btn-primary" />
         </form>
       </div>
+
+      <IcalSync feedUrl={feedUrl} acomodacoes={(acomodacoesData ?? []) as any[]} />
     </>
   );
 }
