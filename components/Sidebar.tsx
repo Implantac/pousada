@@ -3,7 +3,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   LayoutDashboard, CalendarRange, CalendarDays, Users, BedDouble, Car, Wine, Boxes,
-  Wallet, FileBarChart2, ScrollText, Settings, ShieldCheck, type LucideIcon,
+  Wallet, FileBarChart2, ScrollText, Settings, ShieldCheck, HeartHandshake, type LucideIcon,
 } from "lucide-react";
 
 type Item = { href: string; label: string; icon: LucideIcon; adminOnly?: boolean };
@@ -28,6 +28,7 @@ const GROUPS: Group[] = [
     items: [
       { href: "/financeiro",     label: "Financeiro",      icon: Wallet },
       { href: "/relatorios",     label: "Relatórios",      icon: FileBarChart2 },
+      { href: "/pos-venda",      label: "Pós-venda",       icon: HeartHandshake },
     ],
   },
   {

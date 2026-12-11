@@ -5,8 +5,8 @@ import SubmitButton from "@/components/SubmitButton";
 import { saveLogo } from "../actions";
 import EstabelecimentoForm from "@/components/EstabelecimentoForm";
 import IcalSync from "@/components/IcalSync";
-import { salvarHousekeepingPin } from "../actions";
-import { ImageUp, Sparkles } from "lucide-react";
+import { salvarHousekeepingPin, salvarPosVendaConfig } from "../actions";
+import { ImageUp, Sparkles, HeartHandshake } from "lucide-react";
 import { headers } from "next/headers";
 
 export const dynamic = "force-dynamic";
@@ -27,6 +27,14 @@ export default async function ConfiguracoesPage(props: { searchParams: Promise<{
   const host = h.get("x-forwarded-host") ?? h.get("host") ?? "pousada-sossego.vercel.app";
   const proto = h.get("x-forwarded-proto") ?? "https";
   const feedUrl = e?.ical_token ? `${proto}://${host}/api/ical/${e.ical_token}` : null;
+  const tplRes = await supabase.from("pos_venda_templates").select("chave, nome, corpo, ativo");
+  const templates = Object.fromEntries(((tplRes.data || []) as any[]).map((t) => [t.chave, t]));
+  const tplTabelaOk = !tplRes.error;
+  const PV_CAMPOS: { chave: string; label: string }[] = [
+    { chave: "agradecimento", label: "Agradecimento (D+1 do check-out)" },
+    { chave: "nps", label: "Pedido de avaliação (NPS 0–10)" },
+    { chave: "reativacao", label: "Reengajamento (hóspede dormente)" },
+  ];
 
   return (
     <>
@@ -48,6 +56,39 @@ export default async function ConfiguracoesPage(props: { searchParams: Promise<{
       </div>
 
       <IcalSync feedUrl={feedUrl} acomodacoes={(acomodacoesData ?? []) as any[]} />
+
+      <section className="card mt-5 p-6">
+        <h2 className="flex items-center gap-2 font-display text-base font-semibold text-pine-950"><HeartHandshake size={18} className="text-brass-500" /> Pós-venda — mensagens e regra VIP</h2>
+        <p className="mt-1 text-xs text-pine-600">Use <code>{"{{primeiro_nome}}"}</code>, <code>{"{{nome}}"}</code>, <code>{"{{link_nps}}"}</code>, <code>{"{{ultima_estada}}"}</code> e <code>{"{{pousada}}"}</code> como marcadores. O NPS envia a página <code>/nps/&lt;token&gt;</code> — cliente avaliando 0–6 dispara alerta em Auditoria; 9–10 abre o atalho do Google.</p>
+        {!tplTabelaOk && <p className="mt-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] text-amber-800">Rode a migration <code>0010_pos_venda.sql</code> no SQL Editor para ativar (templates/NPS).</p>}
+        <form action={salvarPosVendaConfig} className="mt-3 grid gap-4">
+          <div className="grid gap-4 lg:grid-cols-3">
+            {PV_CAMPOS.map(({ chave, label }) => {
+              const t: any = templates[chave];
+              return (
+                <div key={chave}>
+                  <label className="label" htmlFor={`tpl_${chave}`}>{t?.nome ?? label}</label>
+                  <textarea id={`tpl_${chave}`} name={`tpl_${chave}`} defaultValue={t?.corpo ?? ""} rows={6} className="input min-h-[130px] text-[11px] leading-snug" disabled={!tplTabelaOk} />
+                  <label className="mt-1.5 flex cursor-pointer items-center gap-2 text-[10px] font-semibold uppercase tracking-widest text-pine-600">
+                    <input type="checkbox" name={`ativo_${chave}`} value="1" defaultChecked={t?.ativo !== false} className="h-4 w-4" disabled={!tplTabelaOk} /> Ativo
+                  </label>
+                </div>
+              );
+            })}
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <label className="block">
+              <span className="label">Link do Google (avaliações)</span>
+              <input type="url" name="google_review_url" defaultValue={e?.google_review_url ?? ""} placeholder="https://g.page/r/.../review" className="input" />
+            </label>
+            <label className="block">
+              <span className="label">Estadias mínimas para VIP</span>
+              <input type="number" name="vip_min_estadias" min={1} max={99} defaultValue={Number(e?.vip_min_estadias ?? 3)} className="input" />
+            </label>
+          </div>
+          <div><button className="btn-primary" type="submit">Salvar pós-venda</button></div>
+        </form>
+      </section>
 
       <section className="card mt-5 p-6">
         <h2 className="flex items-center gap-2 font-display text-base font-semibold text-pine-950"><Sparkles size={18} className="text-brass-500" /> PIN da camareira (limpeza)</h2>

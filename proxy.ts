@@ -21,6 +21,9 @@ export async function proxy(request: NextRequest) {
   // Visão pública da camareira (celular próprio) — protegida por PIN compartilhado; sem dados de hóspedes
   if (path.startsWith("/limpeza")) return response;
 
+  // NPS público pós-estadia (token da reserva) — sem login, sem dados de terceiros
+  if (path.startsWith("/nps") || path.startsWith("/api/nps")) return response;
+
   // Assets PWA são públicos (não contêm dados); o app em si continua protegido pelo login.
   if (path === "/manifest.webmanifest" || path === "/sw.js") return response;
 

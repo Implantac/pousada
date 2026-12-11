@@ -28,6 +28,19 @@ export default async function ClientesPage(
   const editando = editId ? (clientes || []).find((c: any) => c.id === editId) || (await supabase.from("clientes").select("*").eq("id", editId).maybeSingle()).data : null;
   const e: any = editando || {};
 
+  // Selo VIP por nº de estadias concluídas (regra configurável; migration 0010)
+  const idsVisiveis = (clientes || []).map((c: any) => c.id);
+  let vipMin = 3;
+  const estVipRes = await supabase.from("estabelecimento").select("vip_min_estadias").limit(1).maybeSingle();
+  if (!estVipRes.error) vipMin = Number((estVipRes.data as any)?.vip_min_estadias ?? 3);
+  const vipSet = new Set<number>();
+  if (idsVisiveis.length) {
+    const rc = await supabase.from("reservas").select("cliente_id").eq("status", "checkout").in("cliente_id", idsVisiveis);
+    const counts = new Map<number, number>();
+    for (const r of (rc.data || []) as any[]) if (r.cliente_id) counts.set(r.cliente_id, (counts.get(r.cliente_id) || 0) + 1);
+    for (const [id, n] of counts) if (n >= vipMin) vipSet.add(id);
+  }
+
   return (
     <>
       <PageHeader title="Clientes" subtitle="Cadastro e consulta de hóspedes" />
@@ -59,7 +72,7 @@ export default async function ClientesPage(
             <tbody className="divide-y divide-pine-100">
               {(clientes || []).map((c: any) => (
                 <tr key={c.id} className="transition hover:bg-[#F4F8F5]">
-                  <td className="td font-medium"><a href={`/clientes/${c.id}`} className="text-pine-900 transition hover:text-brass-600 hover:underline" title="Ver perfil e histórico">{c.nome}</a></td>
+                  <td className="td font-medium"><a href={`/clientes/${c.id}`} className="text-pine-900 transition hover:text-brass-600 hover:underline" title="Ver perfil e histórico">{c.nome}</a>{vipSet.has(c.id) && <span className="ml-1.5 inline-flex items-center gap-1 rounded-full bg-amber-100 px-1.5 py-0.5 align-middle text-[9px] font-bold uppercase tracking-wide text-amber-800">VIP</span>}</td>
                   <td className="td hidden text-xs text-pine-700 md:table-cell">{c.cpf || "—"}</td>
                   <td className="td text-xs">{c.celular || c.telefone || c.email || "—"}</td>
                   <td className="td hidden text-xs lg:table-cell">{fmtData(c.data_nascimento)}</td>

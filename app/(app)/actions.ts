@@ -979,3 +979,40 @@ export async function salvarHousekeepingPin(formData: FormData) {
   revalidatePath("/configuracoes");
   ok("/configuracoes", pin ? "PIN da camareira salvo. Compartilhe só com quem faz a limpeza." : "PIN da camareira removido — a visão /limpeza fica bloqueada.");
 }
+
+// ================= PÓS-VENDA: CONFIGURAÇÃO (templates + Google + VIP) =================
+const PV_CHAVES = ["agradecimento", "nps", "reativacao"] as const;
+
+export async function salvarPosVendaConfig(formData: FormData) {
+  const { supabase, user } = await requireAdmin();
+  // Estabelecimento: google_review_url + vip_min_estadias (migration 0010)
+  const googleUrl = String(formData.get("google_review_url") || "").trim();
+  if (googleUrl && !/^https:\/\//i.test(googleUrl)) fail("/configuracoes", "Link do Google deve começar com https://");
+  const vipMin = clampInt(formData.get("vip_min_estadias"), 3);
+  const { data: est, error: estProbe } = await supabase.from("estabelecimento").select("id, google_review_url, vip_min_estadias").limit(1).maybeSingle();
+  if (estProbe) fail("/configuracoes", "Rode a migration 0010_pos_venda.sql no Supabase.");
+  if (est) {
+    const { error: upErr } = await supabase.from("estabelecimento").update({ google_review_url: googleUrl || null, vip_min_estadias: vipMin }).eq("id", (est as any).id);
+    if (upErr) fail("/configuracoes", errMsg(upErr));
+  }
+  // Templates
+  const tplProbe = await supabase.from("pos_venda_templates").select("chave").limit(1);
+  if (tplProbe.error) fail("/configuracoes", "Rode a migration 0010_pos_venda.sql no Supabase.");
+  const NOMES: Record<string, string> = { agradecimento: "Agradecimento (D+1 do check-out)", nps: "Pedido de avaliação (NPS)", reativacao: "Reengajamento (hóspede que não volta)" };
+  for (const chave of PV_CHAVES) {
+    const corpo = String(formData.get(`tpl_${chave}`) || "").trim();
+    const ativo = String(formData.get(`ativo_${chave}`) || "") === "1";
+    if (!corpo) continue;
+    if (corpo.length > 2000) fail("/configuracoes", `Template "${chave}" muito longo (máx. 2000 caracteres).`);
+    // Atualiza se já existe; insere com nome amigável se a migration foi rodada sem seeds
+    const existe = await supabase.from("pos_venda_templates").select("chave").eq("chave", chave).maybeSingle();
+    const res = existe.data
+      ? await supabase.from("pos_venda_templates").update({ corpo, ativo, updated_at: new Date().toISOString() }).eq("chave", chave)
+      : await supabase.from("pos_venda_templates").insert({ chave, nome: NOMES[chave] ?? chave, corpo, ativo, updated_at: new Date().toISOString() });
+    if (res.error) fail("/configuracoes", errMsg(res.error));
+  }
+  await audit(supabase, user.id, "edição", "pos_venda_templates", "Config pós-venda atualizada (templates + link do Google + regra VIP)");
+  revalidatePath("/configuracoes");
+  revalidatePath("/pos-venda");
+  ok("/configuracoes", "Pós-venda atualizado.");
+}

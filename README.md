@@ -37,6 +37,7 @@ Sistema de gestão hoteleira em produção, reescrito do legado PHP para uma sta
 | Canais (iCal) | `/api/ical/[token]` · `/configuracoes` | Exporta ocupação (sem PII) para Booking/Airbnb e importa bloqueios .ics com dedup |
 | Fechar o dia | `/financeiro` · `/fechamento/[id]` | Night audit imutável (competência check-out) + recibo imprimível + envio WhatsApp |
 | Limpeza (housekeeping) | `/limpeza` · `/acomodacoes` | Check-out põe quarto em limpeza; camareira libera com PIN (sem dados de hóspedes) |
+| Pós-venda | `/pos-venda` · `/nps/[token]` | Agradecimento, NPS 0–10 (alerta em Auditoria se 0–6; atalho do Google se 9–10), VIP e reativação por WhatsApp |
 | Recibo | `/recibo/[id]` | Recibo imprimível por reserva |
 
 ---
@@ -170,6 +171,11 @@ supabase/migrations/    # schema + RLS + buckets/policies + seeds
 ```
 
 ---
+
+## Pós-venda / NPS
+- **Configurações → Pós-venda**: templates editáveis (marcadores `{{primeiro_nome}}`, `{{link_nps}}`…), link de avaliação do Google e regra VIP.
+- **`/pos-venda`**: fila de check-outs recentes (botões WhatsApp + copiar link NPS), NPS geral e reativação de dormantes 180+ dias.
+- NPS público em `/nps/[token]`; detratores (0–6) ficam marcados em Auditoria; promotores (9–10) veem o atalho do Google.
 
 ## Housekeeping e fechamento de caixa
 - Check-out ⇒ acomodação vira `limpeza` automaticamente; camareira libera em `/limpeza` (PIN configurável, sem PII de hóspedes).
