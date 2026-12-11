@@ -5,7 +5,8 @@ import SubmitButton from "@/components/SubmitButton";
 import { saveLogo } from "../actions";
 import EstabelecimentoForm from "@/components/EstabelecimentoForm";
 import IcalSync from "@/components/IcalSync";
-import { ImageUp } from "lucide-react";
+import { salvarHousekeepingPin } from "../actions";
+import { ImageUp, Sparkles } from "lucide-react";
 import { headers } from "next/headers";
 
 export const dynamic = "force-dynamic";
@@ -47,6 +48,19 @@ export default async function ConfiguracoesPage(props: { searchParams: Promise<{
       </div>
 
       <IcalSync feedUrl={feedUrl} acomodacoes={(acomodacoesData ?? []) as any[]} />
+
+      <section className="card mt-5 p-6">
+        <h2 className="flex items-center gap-2 font-display text-base font-semibold text-pine-950"><Sparkles size={18} className="text-brass-500" /> PIN da camareira (limpeza)</h2>
+        <p className="mt-1 text-xs text-pine-600">A camareira abre <strong>/limpeza</strong> no celular, digita esse PIN e libera quartos. Só números (4–8 dígitos). {e?.housekeeping_pin ? <span className="font-semibold text-emerald-700">PIN definido ✓</span> : <span className="font-semibold text-amber-700">Nenhum PIN definido — visão bloqueada</span>}</p>
+        <form action={salvarHousekeepingPin} className="mt-2 flex max-w-md items-end gap-2">
+          <label className="block flex-1">
+            <span className="label">Novo PIN {e?.housekeeping_pin ? "(ou vazio para remover)" : ""}</span>
+            <input type="password" name="housekeeping_pin" inputMode="numeric" autoComplete="off" pattern="[0-9]{4,8}" placeholder="••••" className="input tracking-[.4em]" />
+          </label>
+          <button className="btn-primary" type="submit">{e?.housekeeping_pin ? "Trocar / remover" : "Definir PIN"}</button>
+        </form>
+        <p className="mt-1.5 text-[10px] leading-snug text-pine-600/70">Ao fazer o check-out, a acomodação passa sozinha para <strong>limpeza</strong>. A camareira libera em <code>/limpeza</code>; a acomodação volta a ser vendável na hora. Se quiser, a recepção também libera manualmente em <code>/acomodacoes</code>.</p>
+      </section>
     </>
   );
 }

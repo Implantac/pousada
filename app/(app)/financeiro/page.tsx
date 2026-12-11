@@ -1,10 +1,12 @@
 import { supabaseServer } from "@/lib/supabase/server";
-import { fmtMoeda, hojeISO } from "@/lib/utils";
+import { fmtMoeda, fmtData, hojeISO } from "@/lib/utils";
 import { PageHeader, StatCard, EmptyState, Banner } from "@/components/ui";
 import { ReceitaDiariaChart, FormaPagamentoChart } from "@/components/charts";
 import DespesaForm from "@/components/DespesaForm";
 import DeleteDespesaButton from "@/components/DeleteDespesaButton";
-import { Wallet, Receipt, PiggyBank, Scale, TrendingUp, TrendingDown, ListChecks, FileDown } from "lucide-react";
+import { fecharDia } from "../actions";
+import { whatsappLink } from "@/lib/whatsapp";
+import { Wallet, Receipt, PiggyBank, Scale, TrendingUp, TrendingDown, ListChecks, FileDown, MoonStar, MessageCircle, Lock, Printer } from "lucide-react";
 
 const DESPESA_CATEGORIAS = ["Limpeza", "Manutenção", "Lavanderia", "Alimentação & café da manhã", "Energia / água / internet", "Salários & encargos", "Impostos & taxas", "Marketing & vendas", "Compras gerais", "Outros"];
 
@@ -47,6 +49,27 @@ export default async function FinanceiroPage(
   const despCats = [...despPorCat.entries()].sort((a, b) => b[1] - a[1]);
   const maxCat = despCats.reduce((m, [, v]) => Math.max(m, v), 0);
 
+  // Fechamentos (night audit) — tabela criada pela migration 0009
+  const fechRes = await supabase.from("fechamentos").select("id, data, snapshot, created_at, user_id").order("data", { ascending: false }).limit(14);
+  const fechados = (fechRes.data || []) as any[];
+  const fechadoHoje = fechados.find((f) => f.data === hojeISO());
+  const fechTabelaOk = !fechRes.error;
+  const { data: { user } } = await supabase.auth.getUser();
+  const { data: me } = user ? await supabase.from("perfis").select("nivel").eq("id", user.id).maybeSingle() : { data: null };
+  const isAdmin = (me as any)?.nivel === 1;
+  const { data: est } = await supabase.from("estabelecimento").select("telefone, celular").limit(1).maybeSingle();
+  const foneEst = (est as any)?.celular || (est as any)?.telefone;
+  const msgFechamento = (f: any) => {
+    const s = f.snapshot ?? {}; const co = s.checkouts ?? {};
+    const txt = [
+      `🌙 Fechamento de ${fmtData(f.data)} — Pousada do Sossego`,
+      `Check-outs: ${co.qtd ?? 0} · Faturado: ${fmtMoeda(co.faturado)} · Recebido: ${fmtMoeda((co.recebido ?? 0) + (s.consumos?.total ?? 0))}`,
+      `A receber: ${fmtMoeda(co.a_receber)} · Despesas: ${fmtMoeda(s.despesas?.total)} · Resultado: ${fmtMoeda(s.resultado_dia)}`,
+      Number(co.a_receber ?? 0) > 0 ? "⚠️ Há saldo pendente." : "✅ Caixa do dia ok.",
+    ].join("\n");
+    return whatsappLink(foneEst, txt);
+  };
+
   // receita por dia
   const porDia = new Map<number, number>();
   for (const r of rows) porDia.set(Number(String(r[comp]).split("-")[2]), (porDia.get(Number(String(r[comp]).split("-")[2])) || 0) + Number(r.valor_pago));
@@ -86,6 +109,55 @@ export default async function FinanceiroPage(
         <StatCard label="Recebido" value={<span className="text-xl text-emerald-700">{fmtMoeda(recebido)}</span>} hint="efetivamente pago" icon={<PiggyBank size={18} />} />
         <StatCard label="A receber" value={<span className="text-xl text-red-600">{fmtMoeda(Math.max(0, totalHospedagens - recebido))}</span>} hint={`+ ${fmtMoeda(totalConsumo)} em consumos`} icon={<Scale size={18} />} />
       </div>
+
+      {/* Night audit — fechar o dia */}
+      <section className="card mt-6 grid gap-0 overflow-hidden print:hidden lg:grid-cols-5">
+        <div className="border-b border-pine-100 p-5 lg:col-span-2 lg:border-b-0 lg:border-r">
+          <h2 className="flex items-center gap-2 font-display text-base font-semibold text-pine-950"><MoonStar size={17} className="text-brass-500" /> Fechar o dia</h2>
+          <p className="mt-1 text-[11px] leading-snug text-pine-600">Competência check-out: registra um snapshot imutável (faturado, recebido, consumos, despesas, resultado) e trava o dia. Envie o resumo ao dono pelo WhatsApp ou imprima.</p>
+          {!fechTabelaOk && (
+            <p className="mt-3 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] text-amber-800">Rode a migration <code>0009_fechamento_housekeeping.sql</code> no SQL Editor do Supabase para ativar o fechamento.</p>
+          )}
+          {fechTabelaOk && fechadoHoje && (
+            <p className="mt-3 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-[11px] font-semibold text-emerald-800">✅ Hoje já foi fechado (#{fechadoHoje.id}). Abra o recibo para imprimir ou reenviar.</p>
+          )}
+          {fechTabelaOk && !fechadoHoje && isAdmin && (
+            <form action={fecharDia} className="mt-3 flex items-end gap-2">
+              <label className="block">
+                <span className="label">Data do fechamento</span>
+                <input type="date" name="data" defaultValue={hojeISO()} className="input" required />
+              </label>
+              <button className="btn-primary inline-flex items-center gap-2" type="submit"><Lock size={15} /> Fechar o dia</button>
+            </form>
+          )}
+          {fechTabelaOk && !fechadoHoje && !isAdmin && (
+            <p className="mt-3 text-[11px] text-pine-600/80">Apenas administradores podem fechar o dia.</p>
+          )}
+        </div>
+        <div className="p-5 lg:col-span-3">
+          <p className="text-[10px] font-semibold uppercase tracking-[.25em] text-pine-600">Fechamentos recentes</p>
+          {fechados.length === 0 ? (
+            <p className="mt-2 text-xs text-pine-600/70">Nenhum fechamento registrado ainda.</p>
+          ) : (
+            <ul className="mt-2 divide-y divide-pine-100">
+              {fechados.slice(0, 8).map((f) => {
+                const s = f.snapshot ?? {}; const co = s.checkouts ?? {};
+                const wa = msgFechamento(f);
+                return (
+                  <li key={f.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-xs">
+                    <span className="font-semibold text-pine-950">#{String(f.id).padStart(4, "0")} · {fmtData(f.data)}</span>
+                    <span className="text-pine-700">{co.qtd ?? 0} checkout(s) · faturado {fmtMoeda(co.faturado)} · recebido {fmtMoeda((co.recebido ?? 0) + (s.consumos?.total ?? 0))}</span>
+                    <span className="flex items-center gap-1">
+                      {wa && <a href={wa} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-2 py-1 text-[10px] font-semibold text-emerald-800 hover:bg-emerald-100"><MessageCircle size={11} /> WhatsApp</a>}
+                      <a href={`/fechamento/${f.id}`} className="inline-flex items-center gap-1 rounded-lg border border-pine-200 bg-pine-50 px-2 py-1 text-[10px] font-semibold text-pine-800 hover:bg-pine-100"><Printer size={11} /> Recibo</a>
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </div>
+      </section>
 
       <div className="mt-6 grid gap-6 xl:grid-cols-5">
         <section className="card p-5 xl:col-span-3">

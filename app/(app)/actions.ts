@@ -3,7 +3,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@supabase/supabase-js";
 import { supabaseServer } from "@/lib/supabase/server";
-import { diffDias, parseMoeda, parseNum, clampInt, hojeISO, fmtMoeda } from "@/lib/utils";
+import { diffDias, parseMoeda, parseNum, clampInt, hojeISO, fmtMoeda, fmtData } from "@/lib/utils";
 
 // ---------- helpers internos (não exportados) ----------
 async function getCtx() {
@@ -53,6 +53,18 @@ async function estornarEstoque(supabase: any, estoqueItemId: number, quantidade:
   const novo = Number((Number(item.quantidade) + quantidade).toFixed(2));
   await supabase.from("itens_estoque").update({ quantidade: novo }).eq("id", estoqueItemId);
   await supabase.from("movimentacoes_estoque").insert({ item_id: estoqueItemId, tipo: "entrada", quantidade, motivo, created_by: userId ?? null });
+}
+
+
+async function marcarLimpeza(supabase: any, acomodacaoId: number | null | undefined, userId: string | undefined, reservaId: number) {
+  if (!acomodacaoId) return;
+  const probe = await supabase.from("acomodacoes").select("situacao").limit(1);
+  if (probe.error) return; // migration 0002 ainda não aplicada — nada a fazer
+  const { data: ac } = await supabase.from("acomodacoes").select("nome, situacao").eq("id", acomodacaoId).maybeSingle();
+  if (!ac) return;
+  if (String(ac.situacao ?? "disponivel") !== "disponivel") return; // já estava separada/manutenção — não sobrescrever
+  await supabase.from("acomodacoes").update({ situacao: "limpeza" }).eq("id", acomodacaoId);
+  await audit(supabase, userId, "status", "acomodacoes", `${ac.nome} → Limpeza (check-out da reserva #${reservaId})`);
 }
 
 const ok = (path: string, msg: string): never => redirect(`${path}?ok=${encodeURIComponent(msg)}`);
@@ -335,6 +347,7 @@ export async function setReservaStatus(formData: FormData) {
   }
   const { error } = await supabase.from("reservas").update(patch).eq("id", id);
   if (error) fail("/reservas", errMsg(error));
+  if (status === "checkout" && atual.acomodacao_id) await marcarLimpeza(supabase, Number(atual.acomodacao_id), user.id, id);
   // libera as vagas vinculadas a esta reserva (check-out / cancelamento)
   if (status === "checkout" || status === "cancelada") {
     const vagaProbe = await supabase.from("estacionamento").select("reserva_id").limit(1);
@@ -760,7 +773,7 @@ async function pagamentoCore(formData: FormData): Promise<{ ok?: string; erro?: 
 
   const { data: reserva } = await supabase
     .from("reservas")
-    .select("id, status, valor_total, valor_pago, acomodacoes(nome)")
+    .select("id, status, valor_total, valor_pago, acomodacao_id, acomodacoes(nome)")
     .eq("id", id)
     .maybeSingle();
   if (!reserva) return { erro: "Reserva não encontrada." };
@@ -776,6 +789,7 @@ async function pagamentoCore(formData: FormData): Promise<{ ok?: string; erro?: 
   }
   const { error } = await supabase.from("reservas").update(patch).eq("id", id);
   if (error) return { erro: errMsg(error) };
+  if (fazerCheckout) await marcarLimpeza(supabase, r.acomodacao_id, user.id, id);
   await audit(supabase, user.id, "pagamento", "reservas", `Reserva #${id}: pagamento de ${fmtMoeda(valor)} registrado${fazerCheckout ? " + check-out realizado" : ""} (pago total: ${fmtMoeda(novoPago)})`);
   revalidatePath("/reservas");
   revalidatePath("/");
@@ -889,4 +903,79 @@ export async function importarIcs(formData: FormData) {
   revalidatePath("/");
   const passadasTotal = events.length - validos.length;
   ok("/configuracoes", `iCal: ${criadas} bloqueio(s) criado(s).${duplicadas ? ` ${duplicadas} já existiam.` : ""}${passadasTotal ? ` ${passadasTotal} evento(s) passados/cancelados ignorados.` : ""}${conflitos ? ` ⚠️ ${conflitos} conflito(s) com reservas existentes (${conflitosNomes.join(", ")}) — confira o mapa.` : ""}`);
+}
+
+// ================= FECHAMENTO DE DIA (night audit) =================
+// Snapshot imutável do dia, competência check-out. Sem edição/remoção pela app.
+export async function fecharDia(formData: FormData) {
+  const { supabase, user } = await requireAdmin();
+  const data = String(formData.get("data") || hojeISO());
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(data)) fail("/financeiro", "Data inválida.");
+
+  const { data: ja, error: probeErr } = await supabase.from("fechamentos").select("id").eq("data", data).maybeSingle();
+  if (probeErr) fail("/financeiro", "Rode a migration 0009_fechamento_housekeeping.sql no Supabase.");
+  if (ja) fail("/financeiro", `O dia ${fmtData(data)} já foi fechado (fechamento #${(ja as any).id}). O fechamento é definitivo.`);
+
+  const fimDoDia = `${data}T23:59:59`;
+  const [coRes, consRes, despRes, limpRes] = await Promise.all([
+    supabase.from("reservas").select("id, checkin, checkout, diarias, valor_total, valor_pago, acomodacoes(nome), formas_pagamento(nome)").eq("status", "checkout").eq("checkout", data),
+    supabase.from("consumo").select("total").gte("created_at", `${data}T00:00:00`).lte("created_at", fimDoDia),
+    supabase.from("despesas").select("categoria, descricao, valor").eq("data", data),
+    supabase.from("acomodacoes").select("id", { count: "exact", head: true }).eq("situacao", "limpeza"),
+  ]);
+
+  const checkouts = ((coRes.data || []) as any[]);
+  const consumosTotal = ((consRes.data || []) as any[]).reduce((s: number, c: any) => s + Number(c.total || 0), 0);
+  const despesasItens = ((despRes.data || []) as any[]);
+  const despesasTotal = despesasItens.reduce((s, d) => s + Number(d.valor || 0), 0);
+  const faturado = checkouts.reduce((s, r) => s + Number(r.valor_total || 0), 0);
+  const recebido = checkouts.reduce((s, r) => s + Number(r.valor_pago || 0), 0);
+  const receita = faturado + consumosTotal;
+
+  const { data: perfil } = await supabase.from("perfis").select("nome").eq("id", user.id).maybeSingle();
+
+  const snapshot = {
+    data,
+    fechado_por: (perfil as any)?.nome ?? user.email ?? "admin",
+    fechado_em: new Date().toISOString(),
+    checkouts: {
+      qtd: checkouts.length,
+      diarias: checkouts.reduce((s, r) => s + Number(r.diarias || 0), 0),
+      faturado: Number(faturado.toFixed(2)),
+      recebido: Number(recebido.toFixed(2)),
+      a_receber: Number(Math.max(0, faturado - recebido).toFixed(2)),
+      itens: checkouts.map((r: any) => ({ id: r.id, acomodacao: r.acomodacoes?.nome ?? "—", total: Number(r.valor_total || 0), pago: Number(r.valor_pago || 0), forma: r.formas_pagamento?.nome ?? null })),
+    },
+    consumos: { total: Number(consumosTotal.toFixed(2)) },
+    despesas: {
+      total: Number(despesasTotal.toFixed(2)),
+      itens: despesasItens.map((d: any) => ({ categoria: d.categoria, descricao: d.descricao, valor: Number(d.valor || 0) })),
+    },
+    receita_dia: Number(receita.toFixed(2)),
+    resultado_dia: Number((receita - despesasTotal).toFixed(2)),
+    limpeza_pendente: limpRes.error ? null : (limpRes.count ?? 0),
+  };
+
+  const { data: ins, error } = await supabase.from("fechamentos").insert({ data, user_id: user.id, snapshot }).select("id").single();
+  if (error) fail("/financeiro", errMsg(error));
+  await audit(supabase, user.id, "fechamento", "fechamentos",
+    `Dia ${fmtData(data)} fechado (#${(ins as any).id}): ${snapshot.checkouts.qtd} check-out(s) · faturado ${fmtMoeda(snapshot.checkouts.faturado)} · recebido ${fmtMoeda(snapshot.checkouts.recebido + snapshot.consumos.total)} · despesas ${fmtMoeda(snapshot.despesas.total)}`);
+  revalidatePath("/financeiro");
+  revalidatePath("/");
+  ok("/financeiro", `Dia ${fmtData(data)} fechado (fechamento #${(ins as any).id}). Envie o resumo por WhatsApp ou imprima — o snapshot não pode ser alterado depois.`);
+}
+
+// ================= HOUSEKEEPING — PIN DA CAMAREIRA =================
+export async function salvarHousekeepingPin(formData: FormData) {
+  const { supabase, user } = await requireAdmin();
+  const pin = String(formData.get("housekeeping_pin") || "").trim();
+  if (pin && !/^\d{4,8}$/.test(pin)) fail("/configuracoes", "PIN da camareira: use 4 a 8 dígitos, só números.");
+  const { data: est, error } = await supabase.from("estabelecimento").select("id, housekeeping_pin").limit(1).maybeSingle();
+  if (error) fail("/configuracoes", "Rode a migration 0009_fechamento_housekeeping.sql no Supabase.");
+  if (!est) fail("/configuracoes", "Cadastro do estabelecimento não encontrado.");
+  const { error: upErr } = await supabase.from("estabelecimento").update({ housekeeping_pin: pin || null }).eq("id", (est as any).id);
+  if (upErr) fail("/configuracoes", errMsg(upErr));
+  await audit(supabase, user.id, "edição", "estabelecimento", pin ? "PIN da camareira " + ((est as any).housekeeping_pin ? "atualizado" : "definido") : "PIN da camareira removido");
+  revalidatePath("/configuracoes");
+  ok("/configuracoes", pin ? "PIN da camareira salvo. Compartilhe só com quem faz a limpeza." : "PIN da camareira removido — a visão /limpeza fica bloqueada.");
 }

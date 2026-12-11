@@ -18,6 +18,9 @@ export async function proxy(request: NextRequest) {
   // Reserva pública (site) + iCal de ocupação + checkout Pix — sem dados pessoais expostos
   if (path.startsWith("/reservar") || path.startsWith("/api/reservar") || path.startsWith("/api/ical") || path.startsWith("/api/pix")) return response;
 
+  // Visão pública da camareira (celular próprio) — protegida por PIN compartilhado; sem dados de hóspedes
+  if (path.startsWith("/limpeza")) return response;
+
   // Assets PWA são públicos (não contêm dados); o app em si continua protegido pelo login.
   if (path === "/manifest.webmanifest" || path === "/sw.js") return response;
 

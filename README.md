@@ -35,6 +35,8 @@ Sistema de gestão hoteleira em produção, reescrito do legado PHP para uma sta
 | Pré-check-in | `/pre-checkin/[token]` | Link público sem login, validação por token de reserva |
 | Reserva online | `/reservar` · `/api/reservar` | Motor público direto (disponibilidade real, dados da reserva); Pix opcional via Mercado Pago |
 | Canais (iCal) | `/api/ical/[token]` · `/configuracoes` | Exporta ocupação (sem PII) para Booking/Airbnb e importa bloqueios .ics com dedup |
+| Fechar o dia | `/financeiro` · `/fechamento/[id]` | Night audit imutável (competência check-out) + recibo imprimível + envio WhatsApp |
+| Limpeza (housekeeping) | `/limpeza` · `/acomodacoes` | Check-out põe quarto em limpeza; camareira libera com PIN (sem dados de hóspedes) |
 | Recibo | `/recibo/[id]` | Recibo imprimível por reserva |
 
 ---
@@ -168,6 +170,10 @@ supabase/migrations/    # schema + RLS + buckets/policies + seeds
 ```
 
 ---
+
+## Housekeeping e fechamento de caixa
+- Check-out ⇒ acomodação vira `limpeza` automaticamente; camareira libera em `/limpeza` (PIN configurável, sem PII de hóspedes).
+- **Fechar o dia** em `/financeiro` grava snapshot imutável (sem editar/apagar); recibo em `/fechamento/[id]` e envio ao dono via WhatsApp.
 
 ## Convenções de trabalho
 

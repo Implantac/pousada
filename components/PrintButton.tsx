@@ -1,9 +1,9 @@
 "use client";
 import { Printer } from "lucide-react";
-export default function PrintButton() {
+export default function PrintButton({ className }: { className?: string }) {
   return (
-    <button type="button" onClick={() => window.print()} className="btn-ghost">
-      <Printer size={16} /> Imprimir
+    <button type="button" onClick={() => window.print()} className={className}>
+      <Printer size={14} /> Imprimir
     </button>
   );
 }
