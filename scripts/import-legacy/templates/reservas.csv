@@ -1,0 +1,3 @@
+hospede;cpf;acomodacao;checkin;checkout;diarias;valor_total;valor_pago;status;forma_pagamento;observacoes
+Maria Silva;123.456.789-00;Suíte Jardim;10/01/2026;13/01/2026;3;1.140,00;1.140,00;finalizada;Pix;Cliente fiel
+João Pereira;987.654.321-00;Quarto Família;20/12/2026;23/12/2026;3;1.560,00;500,00;checkout;Cartão de crédito;

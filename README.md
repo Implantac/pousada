@@ -59,6 +59,10 @@ Sistema de gestão hoteleira em produção, reescrito do legado PHP para uma sta
 
 ---
 
+## Importador do legado (PHP)
+
+`node scripts/import-legacy/importar.mjs --dir pasta-com-csvs` (dry-run) → confira → `--apply`. Detalhes e modelos em `docs/importador-legado.md` e `scripts/import-legacy/templates/`. Nada é apagado; duplicados são pulados.
+
 ## Setup local
 
 ```bash
