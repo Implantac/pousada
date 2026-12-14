@@ -179,6 +179,9 @@ supabase/migrations/    # schema + RLS + buckets/policies + seeds
 - **Reservas**: ícone âmbar de cobrança aparece quando há saldo a receber — 1 toque abre o WhatsApp com a mensagem pronta.
 - **Pós-venda**: “Exportar NPS (CSV)” baixa todas as respostas (data, hóspede, nota, comentário).
 
+## Limites de tráfego público (anti-abuso)
+- `/api/reservar` 8/h por IP (honeypot também), `/api/pre-checkin` 30/h, `/api/nps` 20/h — melhor esforço em memória (serverless); para rigor, use o WAF da Vercel/Cloudflare. Login/senha e cadastro de funcionário continuam atrás do Supabase Auth (limites próprios) + área restrita a admin.
+
 ## Monitoramento
 - `/api/health` (público): alcança o Supabase Auth e devolve `{"status":"ok","time":…,"commit":…}`. Guia completo de vigilância (UptimeRobot + alertas de deploy na Vercel + status pages) em `docs/monitoramento.md`.
 

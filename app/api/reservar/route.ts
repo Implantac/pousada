@@ -1,21 +1,12 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { hojeISO, diffDias } from "@/lib/utils";
+import { createRateLimiter, clientIp } from "@/lib/rateLimit";
 
 export const dynamic = "force-dynamic";
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
-// Rate limit ingênuo em memória (melhor esforço em serverless; suficiente como freio extra)
-const hits = new Map<string, number[]>();
-const RATE_WINDOW_MS = 60 * 60 * 1000;
-const RATE_MAX = 8;
-const rateLimited = (ip: string) => {
-  const now = Date.now();
-  const arr = (hits.get(ip) ?? []).filter((t) => now - t < RATE_WINDOW_MS);
-  arr.push(now);
-  hits.set(ip, arr);
-  return arr.length > RATE_MAX;
-};
+const rateLimited = createRateLimiter(8); // 8 pedidos/h por IP
 
 /**
  * Reserva pública pelo site. Link de capacidade (precheckin_token) devolve a
@@ -37,7 +28,7 @@ export async function POST(request: NextRequest) {
   if (String(body?.empresa ?? "").trim() !== "") {
     return NextResponse.json({ ok: true, token: null, message: "Recebido. A recepção confirmará sua reserva." });
   }
-  const ip = (request.headers.get("x-forwarded-for") ?? "unknown").split(",")[0].trim();
+  const ip = clientIp(request);
   if (rateLimited(ip)) {
     return NextResponse.json({ ok: false, message: "Muitos pedidos em pouco tempo. Tente novamente em 1 hora." }, { status: 429 });
   }

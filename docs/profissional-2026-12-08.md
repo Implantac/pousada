@@ -29,7 +29,7 @@ O que este repositório agora garante sozinho, e o que depende de você (dono/in
 7. **Domínio próprio** + e-mail transacional (Resend/SES) — saída definitiva de `*.vercel.app` e e-mails saindo como `@pousadasossego.com.br`.
 8. **LGPD operacional**: nomear responsável pelo tratamento (mesmo que o próprio dono), registrar base legal (já escrita na /privacidade), e definir prazo/rotina de exclusão de dados a pedido.
 9. **(Opcional) Reforço RLS de `perfis`** — SQL pronto na auditoria (aplicar no SQL Editor).
-10. **(Opcional) MFA obrigatório + segundo admin** — criar via /admin quando você definir a segunda pessoa.
+10. **(Opcional) MFA obrigatório + segundo admin** — crie já a segunda conta admin em **Funcionários → Novo funcionário → nível Admin** (aí a pousada não fica refém de uma senha). Depois, se quiser, MFA em Supabase → Authentication → Multi-factor.
 
 ## 📋 O que ainda ficaria "enterprise" (fora de escopo atual)
 
