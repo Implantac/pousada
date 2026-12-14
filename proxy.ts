@@ -30,6 +30,9 @@ export async function proxy(request: NextRequest) {
   // Política de Privacidade (LGPD) — texto público, sem dados de hóspedes
   if (path === "/privacidade") return response;
 
+  // SEO: robots e sitemap precisam ser públicos (senão o proxy manda 307 para /login e o Google desiste)
+  if (path === "/robots.txt" || path === "/sitemap.xml") return response;
+
   // Recuperação de senha: callback PKCE + página de nova senha precisam ser públicos.
   if (path.startsWith("/auth/callback") || path.startsWith("/redefinir-senha")) return response;
 

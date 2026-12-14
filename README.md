@@ -185,7 +185,7 @@ supabase/migrations/    # schema + RLS + buckets/policies + seeds
 
 ## SEO da página de reserva direta
 - `/reservar` é a única página comercial indexável: `robots: { index: true }` + canonical + OpenGraph (pt_BR, ícone da pousada). Todo o resto do painel continua `noindex`.
-- `app/robots.ts` permite apenas `/reservar` e `/privacidade`; `app/sitemap.ts` lista essas duas URLs.
+- `app/robots.ts` permite apenas `/reservar` e `/privacidade`; `app/sitemap.ts` lista essas duas URLs. Ambas liberadas no `proxy.ts` (sem login).
 - Domínio próprio (roadmap de profissionalização) deixa essa estrutura intacta — só trocar o host base.
 
 ## Limites de tráfego público (anti-abuso)
