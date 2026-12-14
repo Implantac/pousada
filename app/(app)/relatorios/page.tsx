@@ -154,9 +154,14 @@ export default async function RelatoriosPage(
         title="Relatórios"
         subtitle="Reservas por período · exportação CSV e impressão"
         actions={
-          <a href={`/api/relatorio?de=${de}&ate=${ate}${status ? `&status=${status}` : ""}&comp=${comp}`} className="btn-brass">
-            <FileDown size={16} /> Exportar CSV
-          </a>
+          <div className="flex flex-wrap items-center gap-2">
+            <a href="/api/relatorio?tipo=cobrancas" className="btn-ghost !px-3 !py-1.5 text-xs inline-flex items-center gap-1.5" title="CSV das reservas com saldo em aberto (total + consumo − pago)">
+              <FileDown size={14} /> Cobranças em aberto
+            </a>
+            <a href={`/api/relatorio?de=${de}&ate=${ate}${status ? `&status=${status}` : ""}&comp=${comp}`} className="btn-brass">
+              <FileDown size={16} /> Exportar CSV
+            </a>
+          </div>
         }
       />
       <Banner searchParams={searchParams} />

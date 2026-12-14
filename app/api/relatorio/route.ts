@@ -107,6 +107,42 @@ export async function GET(request: NextRequest) {
       },
     });
   }
+  // Modo cobranças: CSV de reservas (reservada/checkin) com saldo em aberto (total + consumo − pago > 0)
+  if (p.get("tipo") === "cobrancas") {
+    const { data: rows } = await supabase
+      .from("reservas")
+      .select("id, checkin, checkout, diarias, valor_total, valor_pago, status, acomodacoes(nome), clientes(nome, celular, telefone)")
+      .in("status", ["reservada", "checkin"])
+      .order("checkin", { ascending: true });
+    const ids = ((rows || []) as any[]).map((r) => r.id);
+    const consumoMap = new Map<number, number>();
+    if (ids.length) {
+      const { data: cons } = await supabase.from("consumo").select("reserva_id, total").in("reserva_id", ids);
+      for (const x of ((cons || []) as any[])) consumoMap.set(x.reserva_id, (consumoMap.get(x.reserva_id) || 0) + Number(x.total));
+    }
+    const fmt2 = (n: number) => n.toFixed(2).replace(".", ",");
+    const esc = (v: unknown) => {
+      const s2 = String(v ?? "").replace(/"/g, '""');
+      return /[;"\n]/.test(s2) ? `"${s2}"` : s2;
+    };
+    const lines = ["Reserva;Hóspede;Telefone;Acomodação;Check-in;Check-out;Status;Diárias;Total;Pago;Saldo (R$)"];
+    let totalSaldo = 0;
+    for (const r of ((rows || []) as any[])) {
+      const saldo = Number(r.valor_total) + (consumoMap.get(r.id) || 0) - Number(r.valor_pago);
+      if (saldo <= 0.009) continue;
+      totalSaldo += saldo;
+      const tel = r.clientes?.celular || r.clientes?.telefone || "";
+      lines.push([r.id, esc(r.clientes?.nome ?? "Cliente avulso"), esc(tel), esc(r.acomodacoes?.nome ?? ""), String(r.checkin).split("-").reverse().join("/"), String(r.checkout).split("-").reverse().join("/"), r.status, r.diarias, fmt2(Number(r.valor_total)), fmt2(Number(r.valor_pago)), fmt2(saldo)].join(";"));
+    }
+    lines.push(`;;;TOTAL A RECEBER;;;;;;;${fmt2(totalSaldo)}`);
+    const csv = "\ufeff" + lines.join("\r\n");
+    return new NextResponse(csv, {
+      headers: {
+        "Content-Type": "text/csv; charset=utf-8",
+        "Content-Disposition": `attachment; filename="cobrancas-em-aberto.csv"`,
+      },
+    });
+  }
   // Modo NPS: CSV das respostas NPS do período (filtro opcional ?de=&ate= por created_at)
   if (p.get("tipo") === "nps") {
     const hojeS = new Date().toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" });

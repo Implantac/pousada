@@ -175,6 +175,10 @@ supabase/migrations/    # schema + RLS + buckets/policies + seeds
 
 ---
 
+## Cobranças em aberto (CSV + filtro)
+- **Reservas**: marcador “Só com saldo pendente” no filtro (reservada/checkin com total + consumo − pago > 0).
+- **Relatórios**: botão “Cobranças em aberto” → CSV com hóspede, telefone, período, pago, saldo e total a receber.
+
 ## Cobrança de saldo e NPS (CSV)
 - **Reservas**: ícone âmbar de cobrança aparece quando há saldo a receber — 1 toque abre o WhatsApp com a mensagem pronta.
 - **Pós-venda**: “Exportar NPS (CSV)” baixa todas as respostas (data, hóspede, nota, comentário).

@@ -11,12 +11,13 @@ import CancelReservaButton from "@/components/CancelReservaButton";
 export const dynamic = "force-dynamic";
 
 export default async function ReservasPage(
-  props: { searchParams: Promise<{ ok?: string; erro?: string; q?: string; status?: string; page?: string }> }
+  props: { searchParams: Promise<{ ok?: string; erro?: string; q?: string; status?: string; page?: string; saldo?: string }> }
 ) {
   const searchParams = await props.searchParams;
   const supabase = await supabaseServer();
   const q = (searchParams.q || "").trim();
   const status = searchParams.status || "";
+  const soSaldo = searchParams.saldo === "1";
   const page = Math.max(1, Number(searchParams.page) || 1);
   const pageSize = 40;
   const from = (page - 1) * pageSize;
@@ -66,6 +67,7 @@ export default async function ReservasPage(
     const contexto: "check-out" | "reserva" = r.status === "checkin" ? "check-out" : "reserva";
     return whatsappLink(tel, msgCobrancaSaldo({ nome, id: r.id, saldo: fmtMoeda(saldo), contexto }));
   };
+  if (soSaldo) list = list.filter((r) => saldoDe(r) > 0.009 && (r.status === "reservada" || r.status === "checkin"));
   if (q) {
     const needle = q.toLowerCase();
     list = list.filter((r) =>
@@ -92,7 +94,11 @@ export default async function ReservasPage(
           <option value="checkout">Finalizadas</option>
           <option value="cancelada">Canceladas</option>
         </select>
+        <label className="flex cursor-pointer items-center gap-2 text-xs font-semibold text-amber-900">
+          <input type="checkbox" name="saldo" value="1" defaultChecked={soSaldo} className="h-4 w-4" /> Só com saldo pendente
+        </label>
         <button className="btn-primary">Filtrar</button>
+        {soSaldo && <a href="/reservas" className="text-[11px] font-semibold text-pine-700 hover:underline">Limpar</a>}
       </form>
 
       <div className="hidden lg:block card overflow-hidden">
