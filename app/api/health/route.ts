@@ -26,7 +26,11 @@ export async function GET() {
         { status: 503 }
       );
     }
-    return NextResponse.json({ status: "ok" });
+    return NextResponse.json({
+      status: "ok",
+      time: new Date().toISOString(),
+      commit: process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 7) ?? null,
+    });
   } catch (e) {
     return NextResponse.json(
       { status: "error", detail: e instanceof Error ? e.message : String(e) },

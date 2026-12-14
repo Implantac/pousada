@@ -179,6 +179,9 @@ supabase/migrations/    # schema + RLS + buckets/policies + seeds
 - **Reservas**: ícone âmbar de cobrança aparece quando há saldo a receber — 1 toque abre o WhatsApp com a mensagem pronta.
 - **Pós-venda**: “Exportar NPS (CSV)” baixa todas as respostas (data, hóspede, nota, comentário).
 
+## Monitoramento
+- `/api/health` (público): alcança o Supabase Auth e devolve `{"status":"ok","time":…,"commit":…}`. Guia completo de vigilância (UptimeRobot + alertas de deploy na Vercel + status pages) em `docs/monitoramento.md`.
+
 ## Auditoria e sessões (`/logs`, admin)
 - **Auditoria** (`acao`, usuário, descrição) + **Acessos da equipe**: nome, e-mail, nível, ativo e **último login** de cada conta (via service role). Use para desligar contas obsoletas em Funcionários.
 
