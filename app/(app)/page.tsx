@@ -2,7 +2,7 @@ import Link from "next/link";
 import { supabaseServer } from "@/lib/supabase/server";
 import { fmtMoeda, fmtData, hojeISO } from "@/lib/utils";
 import { PageHeader, StatCard, StatusBadge, EmptyState } from "@/components/ui";
-import { ReceitaDiariaChart } from "@/components/charts";
+import { ReceitaDiariaChart } from "@/components/charts-lazy";
 import { setReservaStatus } from "./actions";
 import ConfirmCheckoutButton from "@/components/ConfirmCheckoutButton";
 import { whatsappLink, msgConfirmacaoReserva, msgLembreteCheckout } from "@/lib/whatsapp";

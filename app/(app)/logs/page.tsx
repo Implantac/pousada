@@ -1,7 +1,8 @@
 import { redirect } from "next/navigation";
+import { createClient } from "@supabase/supabase-js";
 import { supabaseServer } from "@/lib/supabase/server";
 import { PageHeader, EmptyState } from "@/components/ui";
-import { ScrollText, Download } from "lucide-react";
+import { ScrollText, Download, ShieldCheck, Users } from "lucide-react";
 
 export const dynamic = "force-dynamic";
 
@@ -20,6 +21,32 @@ export default async function LogsPage(props: { searchParams: Promise<{ acao?: s
   if (acao) query = query.eq("acao", acao);
   if (q) query = query.or(`descricao.ilike.%${q}%,tabela.ilike.%${q}%`);
   const { data: logs } = await query;
+
+  // Sessões de funcionários (admin): última atividade de login por usuário — via service role
+  let sessoes: Array<{ id: string; email: string; nome: string | null; nivel: number | null; ativo: boolean | null; last_sign_in_at: string | null; created_at: string | null }> = [];
+  let sessoesErro: string | null = null;
+  try {
+    const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+    if (!serviceKey) throw new Error("SUPABASE_SERVICE_ROLE_KEY não configurada");
+    const admin = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, serviceKey, { auth: { autoRefreshToken: false, persistSession: false } });
+    const { data: usersData, error: usersErr } = await admin.auth.admin.listUsers({ page: 1, perPage: 50 });
+    if (usersErr) throw usersErr;
+    const { data: perfisRows } = await supabase.from("perfis").select("id, nome, nivel, ativo");
+    const perfilPorId = new Map(((perfisRows || []) as any[]).map((x) => [String(x.id), x]));
+    sessoes = (usersData?.users || [])
+      .map((u: any) => ({
+        id: String(u.id),
+        email: String(u.email ?? ""),
+        nome: perfilPorId.get(String(u.id))?.nome ?? null,
+        nivel: perfilPorId.get(String(u.id))?.nivel ?? null,
+        ativo: perfilPorId.get(String(u.id))?.ativo ?? null,
+        last_sign_in_at: u.last_sign_in_at ?? null,
+        created_at: u.created_at ?? null,
+      }))
+      .sort((a, b) => String(b.last_sign_in_at ?? "").localeCompare(String(a.last_sign_in_at ?? "")));
+  } catch (e) {
+    sessoesErro = e instanceof Error ? e.message : String(e);
+  }
 
   const ACTION_CLS: Record<string, string> = {
     cadastro: "bg-emerald-100 text-emerald-800",
@@ -51,6 +78,37 @@ export default async function LogsPage(props: { searchParams: Promise<{ acao?: s
           </form>
         }
       />
+
+      {/* Sessões dos funcionários (admin) */}
+      <section className="card mb-4 overflow-hidden">
+        <div className="flex items-center justify-between gap-2 border-b border-pine-100 px-5 py-3">
+          <h2 className="flex items-center gap-2 font-display text-base font-semibold text-pine-950"><Users size={17} className="text-brass-500" /> Acessos da equipe</h2>
+          <span className="text-[10px] uppercase tracking-widest text-pine-600/70">últimos logins por conta</span>
+        </div>
+        {sessoesErro ? (
+          <p className="px-5 py-3 text-[11px] text-amber-800">Não foi possível listar sessões: {sessoesErro}</p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[640px]">
+              <thead className="bg-pine-100/50">
+                <tr><th className="th">Nome</th><th className="th">E-mail</th><th className="th">Nível</th><th className="th">Ativo</th><th className="th">Último acesso</th></tr>
+              </thead>
+              <tbody className="divide-y divide-pine-100">
+                {sessoes.map((u) => (
+                  <tr key={u.id} className="hover:bg-[#F4F8F5]">
+                    <td className="td text-xs">{u.nome ?? "—"}</td>
+                    <td className="td text-xs">{u.email}</td>
+                    <td className="td text-xs">{u.nivel === 1 ? "Admin" : u.nivel === 2 ? "Equipe" : "—"}</td>
+                    <td className="td text-xs">{u.ativo === false ? "Não" : "Sim"}</td>
+                    <td className="td whitespace-nowrap text-xs text-pine-700">{u.last_sign_in_at ? new Date(u.last_sign_in_at).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" }) : "nunca"}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <p className="flex items-center gap-1 border-t border-pine-100 px-5 py-2 text-[10px] text-pine-600/70"><ShieldCheck size={11} /> Contas sem acesso há muito tempo devem ser desativadas em <strong>Funcionários</strong>. Nunca compartilhe a conta do admin.</p>
+          </div>
+        )}
+      </section>
 
       <div className="card overflow-hidden">
         <div className="overflow-x-auto">

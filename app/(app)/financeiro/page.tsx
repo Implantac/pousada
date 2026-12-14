@@ -1,7 +1,7 @@
 import { supabaseServer } from "@/lib/supabase/server";
 import { fmtMoeda, fmtData, hojeISO } from "@/lib/utils";
 import { PageHeader, StatCard, EmptyState, Banner } from "@/components/ui";
-import { ReceitaDiariaChart, FormaPagamentoChart } from "@/components/charts";
+import { ReceitaDiariaChart, FormaPagamentoChart } from "@/components/charts-lazy";
 import DespesaForm from "@/components/DespesaForm";
 import DeleteDespesaButton from "@/components/DeleteDespesaButton";
 import { fecharDia } from "../actions";
