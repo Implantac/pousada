@@ -183,6 +183,11 @@ supabase/migrations/    # schema + RLS + buckets/policies + seeds
 - **Reservas**: ícone âmbar de cobrança aparece quando há saldo a receber — 1 toque abre o WhatsApp com a mensagem pronta.
 - **Pós-venda**: “Exportar NPS (CSV)” baixa todas as respostas (data, hóspede, nota, comentário).
 
+## SEO da página de reserva direta
+- `/reservar` é a única página comercial indexável: `robots: { index: true }` + canonical + OpenGraph (pt_BR, ícone da pousada). Todo o resto do painel continua `noindex`.
+- `app/robots.ts` permite apenas `/reservar` e `/privacidade`; `app/sitemap.ts` lista essas duas URLs.
+- Domínio próprio (roadmap de profissionalização) deixa essa estrutura intacta — só trocar o host base.
+
 ## Limites de tráfego público (anti-abuso)
 - `/api/reservar` 8/h por IP (honeypot também), `/api/pre-checkin` 30/h, `/api/nps` 20/h — melhor esforço em memória (serverless); para rigor, use o WAF da Vercel/Cloudflare. Login/senha e cadastro de funcionário continuam atrás do Supabase Auth (limites próprios) + área restrita a admin.
 

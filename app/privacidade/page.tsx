@@ -1,6 +1,7 @@
 import Link from "next/link";
 
 export const metadata = {
+  robots: { index: true, follow: false },
   title: "Privacidade e LGPD — Pousada do Sossego",
   description: "Como a Pousada do Sossego coleta, usa e protege os dados pessoais de hóspedes (Lei Geral de Proteção de Dados).",
 };

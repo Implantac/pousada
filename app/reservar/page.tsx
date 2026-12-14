@@ -7,8 +7,21 @@ import ReservarForm from "@/components/ReservarForm";
 export const dynamic = "force-dynamic";
 
 export const metadata = {
-  title: "Reservar — Pousada do Sossego",
-  description: "Reserve sua estadia direto com a Pousada do Sossego, em Apucarana/PR. Melhor tarifa, sem comissão de agência.",
+  title: "Reservar direto — Pousada do Sossego | Apucarana/PR",
+  description:
+    "Reserve sua estadia direto com a Pousada do Sossego, em Apucarana/PR. Melhor tarifa garantida, sem comissão de agência — confirmação pelo WhatsApp.",
+  alternates: { canonical: "https://pousada-sossego.vercel.app/reservar" },
+  robots: { index: true, follow: true },
+  openGraph: {
+    title: "Reservar direto — Pousada do Sossego",
+    description:
+      "Melhor tarifa, sem comissão de agência. Reserve direto com a pousada em Apucarana/PR — confirmação pelo WhatsApp.",
+    url: "https://pousada-sossego.vercel.app/reservar",
+    siteName: "Pousada do Sossego",
+    type: "website",
+    locale: "pt_BR",
+    images: [{ url: "https://pousada-sossego.vercel.app/icons/icon-512.png", width: 512, height: 512, alt: "Pousada do Sossego" }],
+  },
 };
 
 type SearchParams = { checkin?: string; checkout?: string; acomodacao_id?: string };
