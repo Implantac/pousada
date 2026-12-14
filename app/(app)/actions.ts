@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@supabase/supabase-js";
 import { supabaseServer } from "@/lib/supabase/server";
 import { diffDias, parseMoeda, parseNum, clampInt, hojeISO, fmtMoeda, fmtData } from "@/lib/utils";
+import { calcularEstadia, type Tarifa } from "@/lib/tarifas";
 
 // ---------- helpers internos (não exportados) ----------
 async function getCtx() {
@@ -236,7 +237,11 @@ async function criarReservaCore(formData: FormData): Promise<{ ok?: string; erro
   if (situacaoAcomo !== "disponivel") {
     return { erro: `Acomodação em ${situacaoAcomo === "limpeza" ? "limpeza" : "manutenção"} — conclua a liberação antes de reservar.` };
   }
-  const valor_total = Number((diarias * Number(ac.valor_diaria)).toFixed(2));
+  // Tarifas sazonais/feriados (migration 0012): soma noite a noite; probe tolera tabela ausente
+  const tarifasRes = await supabase.from("tarifas_sazonais").select("id, acomodacao_id, nome, de, ate, valor_diaria, ativo").eq("ativo", true);
+  const tarifas: Tarifa[] = tarifasRes.error ? [] : ((tarifasRes.data || []) as Tarifa[]);
+  const estadia = calcularEstadia(tarifas, acomodacao_id, Number(ac.valor_diaria), checkin, checkout);
+  const valor_total = Number((estadia.total > 0 ? estadia.total : diarias * Number(ac.valor_diaria)).toFixed(2));
 
   const { data: novaReserva, error } = await supabase.from("reservas").insert({
     acomodacao_id, cliente_id, checkin, checkout, diarias,
@@ -1039,4 +1044,50 @@ export async function salvarMetas(formData: FormData) {
   revalidatePath("/");
   revalidatePath("/configuracoes");
   ok("/configuracoes", "Metas do mês atualizadas.");
+}
+
+export async function salvarTarifaSazonal(formData: FormData) {
+  const { supabase, user } = await requireAdmin();
+  const acomodacaoRaw = String(formData.get("acomodacao_id") || "").trim();
+  const acomodacao_id = acomodacaoRaw === "" ? null : Number(acomodacaoRaw);
+  const nome = String(formData.get("nome") || "").trim();
+  const de = String(formData.get("de") || "");
+  const ate = String(formData.get("ate") || "");
+  const valor = parseMoeda(formData.get("valor_diaria"));
+  if (!nome || nome.length > 80) fail("/configuracoes", "Informe o nome da tarifa (máx. 80 caracteres).");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(de) || !/^\d{4}-\d{2}-\d{2}$/.test(ate)) fail("/configuracoes", "Datas inválidas.");
+  if (ate < de) fail("/configuracoes", "A data final deve ser igual ou posterior à inicial.");
+  if (acomodacao_id !== null && (!Number.isFinite(acomodacao_id) || acomodacao_id <= 0)) fail("/configuracoes", "Acomodação inválida.");
+  if (valor <= 0) fail("/configuracoes", "Informe a diária sazonal (maior que zero).");
+  const probe = await supabase.from("tarifas_sazonais").select("id").limit(1);
+  if (probe.error) fail("/configuracoes", "Rode a migration 0012_tarifas_sazonais.sql no Supabase.");
+  const { error } = await supabase.from("tarifas_sazonais").insert({ acomodacao_id, nome, de, ate, valor_diaria: valor });
+  if (error) fail("/configuracoes", errMsg(error));
+  await audit(supabase, user.id, "cadastro", "tarifas_sazonais", `Tarifa sazonal "${nome}" (${de} → ${ate}, ${fmtMoeda(valor)})${acomodacao_id === null ? " — todas" : ` — acomodação #${acomodacao_id}`}`);
+  revalidatePath("/configuracoes");
+  revalidatePath("/reservas/nova");
+  ok("/configuracoes", "Tarifa sazonal cadastrada.");
+}
+
+export async function toggleTarifaSazonal(formData: FormData) {
+  const { supabase, user } = await requireAdmin();
+  const id = Number(formData.get("id"));
+  const ativo = String(formData.get("ativo")) === "true";
+  if (!Number.isFinite(id)) fail("/configuracoes", "Tarifa inválida.");
+  const { error } = await supabase.from("tarifas_sazonais").update({ ativo: !ativo }).eq("id", id);
+  if (error) fail("/configuracoes", errMsg(error));
+  await audit(supabase, user.id, "status", "tarifas_sazonais", `Tarifa sazonal #${id} ${!ativo ? "ativada" : "desativada"}`);
+  revalidatePath("/configuracoes");
+  ok("/configuracoes", !ativo ? "Tarifa ativada." : "Tarifa desativada.");
+}
+
+export async function excluirTarifaSazonal(formData: FormData) {
+  const { supabase, user } = await requireAdmin();
+  const id = Number(formData.get("id"));
+  if (!Number.isFinite(id)) fail("/configuracoes", "Tarifa inválida.");
+  const { error } = await supabase.from("tarifas_sazonais").delete().eq("id", id);
+  if (error) fail("/configuracoes", errMsg(error));
+  await audit(supabase, user.id, "exclusão", "tarifas_sazonais", `Tarifa sazonal #${id} excluída`);
+  revalidatePath("/configuracoes");
+  ok("/configuracoes", "Tarifa excluída.");
 }

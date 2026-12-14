@@ -10,6 +10,7 @@ import QuickClienteModal from "@/components/QuickClienteModal";
 import { CheckCircle2, AlertCircle, RotateCcw, UserPlus } from "lucide-react";
 
 type Opt = { id: number; nome: string; cpf?: string | null; valor_diaria?: number; capacidade?: number };
+type TarifaDTO = { id: number; acomodacao_id: number | null; nome: string; de: string; ate: string; valor_diaria: number; ativo: boolean };
 type ActionState = { ok?: string; erro?: string };
 
 /** Formulário de nova reserva que NÃO perde o que foi digitado em caso de erro (useActionState). */
@@ -18,11 +19,13 @@ export default function NovaReservaForm({
   clientes,
   formas,
   hoje,
+  tarifas = [],
 }: {
   acomodacoes: Opt[];
   clientes: Opt[];
   formas: { id: number; nome: string }[];
   hoje: string;
+  tarifas?: TarifaDTO[];
 }) {
   const [formKey, setFormKey] = useState(0);
   const [modalAberto, setModalAberto] = useState(false);
@@ -114,7 +117,7 @@ export default function NovaReservaForm({
             </select>
           </Field>
         </div>
-        <ReservaEstimator />
+        <ReservaEstimator tarifas={tarifas} />
         <Field label="Observações">
           <textarea name="observacoes" rows={3} className="input" placeholder="Preferências do hóspede, chegada tardia…" />
         </Field>

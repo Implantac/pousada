@@ -5,8 +5,8 @@ import SubmitButton from "@/components/SubmitButton";
 import { saveLogo } from "../actions";
 import EstabelecimentoForm from "@/components/EstabelecimentoForm";
 import IcalSync from "@/components/IcalSync";
-import { salvarHousekeepingPin, salvarPosVendaConfig, salvarMetas } from "../actions";
-import { ImageUp, Sparkles, HeartHandshake, Target } from "lucide-react";
+import { salvarHousekeepingPin, salvarPosVendaConfig, salvarMetas, salvarTarifaSazonal, toggleTarifaSazonal, excluirTarifaSazonal } from "../actions";
+import { ImageUp, Sparkles, HeartHandshake, Target, CalendarClock, Trash2 } from "lucide-react";
 import { headers } from "next/headers";
 
 export const dynamic = "force-dynamic";
@@ -30,6 +30,9 @@ export default async function ConfiguracoesPage(props: { searchParams: Promise<{
   const tplRes = await supabase.from("pos_venda_templates").select("chave, nome, corpo, ativo");
   const templates = Object.fromEntries(((tplRes.data || []) as any[]).map((t) => [t.chave, t]));
   const tplTabelaOk = !tplRes.error;
+  const tarifasRes = await supabase.from("tarifas_sazonais").select("*, acomodacoes(nome)").order("de", { ascending: false }).limit(50);
+  const tarifasOk = !tarifasRes.error;
+  const tarifasList = (tarifasRes.data || []) as any[];
   const metasProbe = await supabase.from("estabelecimento").select("id, meta_receita_mes, meta_diarias_mes").limit(1).maybeSingle();
   const metasOk = !metasProbe.error;
   const metaReceita = metasOk ? (metasProbe.data as any)?.meta_receita_mes : null;
@@ -111,6 +114,70 @@ export default async function ConfiguracoesPage(props: { searchParams: Promise<{
           <button className="btn-primary" type="submit" disabled={!metasOk}>Salvar metas</button>
         </form>
         <p className="mt-1.5 text-[10px] text-pine-600/70">Deixe em branco para remover a meta. A comparação usa check-outs do mês atual.</p>
+      </section>
+
+      <section className="card mt-5 p-6">
+        <h2 className="flex items-center gap-2 font-display text-base font-semibold text-pine-950"><CalendarClock size={18} className="text-brass-500" /> Tarifas sazonais &amp; feriados</h2>
+        <p className="mt-1 text-xs text-pine-600">Diária especial por faixa de datas. Específica de uma acomodação vence a global (“todas”); faixa mais estreita vence entre do mesmo nível. A reserva soma noite a noite na criação — feriados entram no preço automaticamente.</p>
+        {!tarifasOk && <p className="mt-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] text-amber-800">Rode a migration <code>0012_tarifas_sazonais.sql</code> no SQL Editor para ativar.</p>}
+        <form action={salvarTarifaSazonal} className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-6">
+          <label className="block sm:col-span-2">
+            <span className="label">Nome *</span>
+            <input name="nome" required placeholder="Ex.: Natal &amp; Réveillon" className="input" maxLength={80} disabled={!tarifasOk} />
+          </label>
+          <label className="block">
+            <span className="label">Diária (R$) *</span>
+            <input name="valor_diaria" inputMode="decimal" required placeholder="850,00" className="input" disabled={!tarifasOk} />
+          </label>
+          <label className="block">
+            <span className="label">De *</span>
+            <input type="date" name="de" required className="input" disabled={!tarifasOk} />
+          </label>
+          <label className="block">
+            <span className="label">Até *</span>
+            <input type="date" name="ate" required className="input" disabled={!tarifasOk} />
+          </label>
+          <label className="block">
+            <span className="label">Acomodação</span>
+            <select name="acomodacao_id" className="input" defaultValue="" disabled={!tarifasOk}>
+              <option value="">Todas</option>
+              {(acomodacoesData ?? []).map((a: any) => <option key={a.id} value={a.id}>{a.nome}</option>)}
+            </select>
+          </label>
+          <div className="sm:col-span-2 lg:col-span-6"><button className="btn-primary" type="submit" disabled={!tarifasOk}>Adicionar tarifa</button></div>
+        </form>
+        {tarifasList.length > 0 && (
+          <div className="mt-4 overflow-x-auto">
+            <table className="w-full min-w-[640px] text-xs">
+              <thead className="bg-pine-100/50 text-left">
+                <tr><th className="th">Nome</th><th className="th">Acomodação</th><th className="th">Vigência</th><th className="th">Diária</th><th className="th">Ativa</th><th className="th w-24"></th></tr>
+              </thead>
+              <tbody className="divide-y divide-pine-100">
+                {tarifasList.map((t) => (
+                  <tr key={t.id} className={t.ativo === false ? "opacity-50" : ""}>
+                    <td className="td font-semibold text-pine-900">{t.nome}</td>
+                    <td className="td">{t.acomodacao_id === null ? "Todas" : (t.acomodacoes?.nome ?? `#${t.acomodacao_id}`)}</td>
+                    <td className="td whitespace-nowrap">{String(t.de).split("-").reverse().join("/")} → {String(t.ate).split("-").reverse().join("/")}</td>
+                    <td className="td">{Number(t.valor_diaria).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}</td>
+                    <td className="td">
+                      <form action={toggleTarifaSazonal} className="inline">
+                        <input type="hidden" name="id" value={t.id} />
+                        <input type="hidden" name="ativo" value={String(t.ativo !== false)} />
+                        <button className="text-[10px] font-bold uppercase tracking-widest text-pine-700 hover:underline">{t.ativo !== false ? "Sim" : "Não"}</button>
+                      </form>
+                    </td>
+                    <td className="td">
+                      <form action={excluirTarifaSazonal} className="inline">
+                        <input type="hidden" name="id" value={t.id} />
+                        <button aria-label="Excluir tarifa" title="Excluir tarifa" className="rounded-lg border border-red-200 p-1.5 text-red-600 transition hover:bg-red-50"><Trash2 size={13} /></button>
+                      </form>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </section>
 
       <section className="card mt-5 p-6">

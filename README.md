@@ -182,6 +182,9 @@ supabase/migrations/    # schema + RLS + buckets/policies + seeds
 ## Auditoria e sessões (`/logs`, admin)
 - **Auditoria** (`acao`, usuário, descrição) + **Acessos da equipe**: nome, e-mail, nível, ativo e **último login** de cada conta (via service role). Use para desligar contas obsoletas em Funcionários.
 
+## Tarifas sazonais & feriados (migration `0012`)
+- **Configurações → Tarifas sazonais & feriados** (admin): faixa de datas (+ acomodação opcional), diária especial. Na criação da reserva o preço é somado **noite a noite**; sazonal específica vence global, e a faixa mais estreita vence entre do mesmo nível. O estimador do formulário mostra a estimativa já com o sazonal aplicado.
+
 ## Metas & pickup do mês
 - **Configurações → Metas do mês** (admin): meta de receita e de diárias (competência check-out). **Painel** mostra progresso, % da meta, projeção de fechamento no ritmo atual e pace vs mesmo período do mês anterior.
 - **Financeiro → DRE**: estornos de cancelamento (descontos) aparecem como “Estornos devolvidos” e “Recebido líquido” na tela e no CSV. Valores parseados dos registros de Auditoria (`acao=estorno`).
