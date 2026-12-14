@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 import { supabaseServer } from "@/lib/supabase/server";
 import { PageHeader, Banner, EmptyState } from "@/components/ui";
 import { toggleFuncionario } from "../actions";
-import { ShieldCheck, UserRound, KeyRound } from "lucide-react";
+import { ShieldCheck, UserRound, } from "lucide-react";
 import ResetPasswordForm from "@/components/ResetPasswordForm";
 import FuncionarioForm from "@/components/FuncionarioForm";
 

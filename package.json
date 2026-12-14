@@ -8,16 +8,17 @@
     "build": "next build",
     "start": "next start -p 3000",
     "typecheck": "tsc --noEmit",
-    "ci": "npm run typecheck && npm test && npm run build",
+    "ci": "npm run lint && npm run typecheck && npm test && npm run build",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "playwright test",
-    "import:legacy": "node scripts/import-legacy/importar.mjs"
+    "import:legacy": "node scripts/import-legacy/importar.mjs",
+    "lint": "biome lint ."
   },
   "dependencies": {
     "@supabase/ssr": "^0.5.2",
     "@supabase/supabase-js": "^2.45.4",
-    "lucide-react": "^0.441.0",
+    "lucide-react": "^1.91.0",
     "next": "^16.4.6",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
@@ -25,6 +26,7 @@
     "sharp": "^0.35.5"
   },
   "devDependencies": {
+    "@biomejs/biome": "^2.6.11",
     "@playwright/test": "^1.65.2",
     "@types/node": "^26.6.11",
     "@types/react": "^19.3.3",

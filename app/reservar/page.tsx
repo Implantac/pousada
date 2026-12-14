@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { createClient } from "@supabase/supabase-js";
 import { fmtMoeda, fmtData, hojeISO, diffDias } from "@/lib/utils";
-import { CalendarDays, Users, BedDouble, ShieldCheck, MessageCircle } from "lucide-react";
+import { CalendarDays, BedDouble, ShieldCheck, MessageCircle } from "lucide-react";
 import ReservarForm from "@/components/ReservarForm";
 
 export const dynamic = "force-dynamic";

@@ -1,6 +1,6 @@
 export default function Loading() {
   return (
-    <div aria-busy="true" aria-label="Carregando">
+    <div aria-busy="true" role="status" aria-label="Carregando conteúdo">
       <div className="mb-6 flex items-end justify-between gap-3">
         <div>
           <div className="shimmer h-8 w-48 rounded-xl" />

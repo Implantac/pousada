@@ -1,5 +1,4 @@
 "use client";
-import React from "react";
 import { deleteDespesa } from "@/app/(app)/actions";
 import { Trash2 } from "lucide-react";
 

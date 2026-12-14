@@ -260,8 +260,7 @@ export default async function GerencialPage(props: { searchParams: Promise<{ mes
                 {canais.length === 0 ? (
                   <Empty />
                 ) : (
-                  <>
-                    <ul className="divide-y divide-pine-100 text-[11px]">
+                  <ul className="divide-y divide-pine-100 text-[11px]">
                       {canais.map((c) => (
                         <li key={c.nome} className="flex items-center justify-between gap-2 py-1">
                           <span>{c.nome} <span className="text-pine-500">({c.estadias}×)</span></span>
@@ -269,7 +268,6 @@ export default async function GerencialPage(props: { searchParams: Promise<{ mes
                         </li>
                       ))}
                     </ul>
-                  </>
                 )}
               </div>
             </div>

@@ -39,6 +39,7 @@ Sistema de gestão hoteleira em produção, reescrito do legado PHP para uma sta
 | Limpeza (housekeeping) | `/limpeza` · `/acomodacoes` | Check-out põe quarto em limpeza; camareira libera com PIN (sem dados de hóspedes) |
 | Pós-venda | `/pos-venda` · `/nps/[token]` | Agradecimento, NPS 0–10 (alerta em Auditoria se 0–6; atalho do Google se 9–10), VIP e reativação por WhatsApp |
 | Gerencial | `/gerencial` | Fechamento gerencial do mês, imprimível em PDF (Ctrl+P): visão executiva, DRE enxuto, ranking, canais, NPS, VIP |
+| Metas do mês | Painel (`/`) · `/configuracoes` | Meta de receita/diárias + projeção de fechamento e pickup vs mesmo período do mês anterior (migration `0011`) |
 | Recibo | `/recibo/[id]` | Recibo imprimível por reserva |
 
 ---
@@ -115,8 +116,9 @@ select id, 'Administrador', email, 1, true from auth.users where email = 'admin@
 | `npm run build` | Build de produção (valida TypeScript) |
 | `npm start` | Sobe a build na porta 3000 |
 | `npm run typecheck` | `tsc --noEmit` (estrito) |
-| `npm test` | Testes unitários Vitest (moeda, datas, WhatsApp) |
-| `npm run ci` | `typecheck` + testes + `build` — mesmo portão do GitHub Actions |
+| `npm run lint` | Biome (0 erros; warnings conscientes) |
+| `npm test` | Testes unitários Vitest (utils, WhatsApp, pós-venda, estornos, actions) |
+| `npm run ci` | `lint` + `typecheck` + testes + `build` — mesmo portão do GitHub Actions |
 
 ---
 
@@ -172,6 +174,11 @@ supabase/migrations/    # schema + RLS + buckets/policies + seeds
 ```
 
 ---
+
+## Metas & pickup do mês
+- **Configurações → Metas do mês** (admin): meta de receita e de diárias (competência check-out). **Painel** mostra progresso, % da meta, projeção de fechamento no ritmo atual e pace vs mesmo período do mês anterior.
+- **Financeiro → DRE**: estornos de cancelamento (descontos) aparecem como “Estornos devolvidos” e “Recebido líquido” na tela e no CSV. Valores parseados dos registros de Auditoria (`acao=estorno`).
+- Sem novas dependências.
 
 ## Fechamento gerencial (PDF)
 - **`/gerencial`** (Gestão → Gerencial): documento A4 do mês — visão executiva (hospedagens, ocupação, ADR, RevPAR), DRE enxuto (receita, despesas por categoria, margem), ranking de acomodações, canais, NPS do mês, base VIP e pendências. Seletor de mês e competência (check-in/check-out). Use “Imprimir” (Ctrl/Cmd+P) → “Salvar como PDF”.

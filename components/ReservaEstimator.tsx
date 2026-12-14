@@ -15,7 +15,7 @@ export default function ReservaEstimator() {
     if (!ac || !ci || !co) return;
 
     function calc() {
-      const opt = ac!.selectedOptions && ac!.selectedOptions.length ? ac!.selectedOptions[0] : null;
+      const opt = ac!.selectedOptions?.length ? ac!.selectedOptions[0] : null;
       const valor = Number(opt?.getAttribute("data-valor") || 0);
       const d1 = ci!.value, d2 = co!.value;
       if (!valor) { setState({ tom: "idle", msg: "Selecione a acomodação para ver o valor estimado." }); return; }

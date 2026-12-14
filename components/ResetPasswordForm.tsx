@@ -1,5 +1,4 @@
 "use client";
-import React from "react";
 import { resetFuncionarioPassword } from "@/app/(app)/actions";
 import { KeyRound } from "lucide-react";
 

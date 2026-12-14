@@ -6,9 +6,19 @@ import { ReceitaDiariaChart } from "@/components/charts";
 import { setReservaStatus } from "./actions";
 import ConfirmCheckoutButton from "@/components/ConfirmCheckoutButton";
 import { whatsappLink, msgConfirmacaoReserva, msgLembreteCheckout } from "@/lib/whatsapp";
-import { BedDouble, ArrowRightToLine, ArrowLeftToLine, DoorOpen, Percent, Plus, Banknote, Gauge, TrendingUp, CalendarRange, ChevronRight, AlertTriangle, CheckCircle2, Wallet, Sparkles, MessageCircle } from "lucide-react";
+import { BedDouble, ArrowRightToLine, ArrowLeftToLine, DoorOpen, Percent, Plus, Banknote, Gauge, TrendingUp, CalendarRange, ChevronRight, AlertTriangle, CheckCircle2, Sparkles, MessageCircle, Target, ArrowUpRight, ArrowDownRight } from "lucide-react";
 
 export const dynamic = "force-dynamic";
+
+function WaLink({ href }: { href: string | null }) {
+  if (!href) return null;
+  return (
+    <a href={href} target="_blank" rel="noreferrer" title="Enviar WhatsApp" aria-label="Enviar WhatsApp"
+       className="rounded-lg border border-emerald-200 p-1.5 text-emerald-600 transition hover:bg-emerald-50">
+      <MessageCircle size={14} />
+    </a>
+  );
+}
 
 export default async function DashboardPage() {
   const supabase = await supabaseServer();
@@ -73,6 +83,27 @@ export default async function DashboardPage() {
   const revpar = totalAcom ? totVendidoMes / (totalAcom * diasDecorridos) : 0;
   const deltaMes = receitaMesAnterior > 0 ? Math.round(((receitaMes - receitaMesAnterior) / receitaMesAnterior) * 100) : null;
 
+  // Metas do mês + pace vs mesmo período do mês anterior (competência check-out)
+  const diasNoMes = new Date(yy, mm, 0).getDate();
+  const diasNoMesAnterior = new Date(yy, mm - 1, 0).getDate();
+  const prevSameEndISO = new Date(yy, mm - 1, Math.min(diasDecorridos, diasNoMesAnterior)).toLocaleDateString("sv-SE");
+  const [{ data: prevSameRows }, metasRes] = await Promise.all([
+    supabase.from("reservas").select("valor_pago, diarias").eq("status", "checkout").gte("checkout", prevMes).lte("checkout", prevSameEndISO),
+    supabase.from("estabelecimento").select("meta_receita_mes, meta_diarias_mes").limit(1).maybeSingle(),
+  ]);
+  const metasOk = !metasRes.error;
+  const metaReceita = metasOk ? Number((metasRes.data as any)?.meta_receita_mes ?? 0) : 0;
+  const metaDiarias = metasOk ? Number((metasRes.data as any)?.meta_diarias_mes ?? 0) : 0;
+  const receitaPrevSame = ((prevSameRows || []) as any[]).reduce((sum: number, r: any) => sum + Number(r.valor_pago), 0);
+  const diariasPrevSame = ((prevSameRows || []) as any[]).reduce((sum: number, r: any) => sum + Number(r.diarias), 0);
+  const paceReceita = receitaPrevSame > 0 ? Math.round(((receitaMes - receitaPrevSame) / receitaPrevSame) * 100) : null;
+  const paceDiarias = diariasPrevSame > 0 ? Math.round(((totDiariasMes - diariasPrevSame) / diariasPrevSame) * 100) : null;
+  const projecaoReceita = diasDecorridos > 0 ? (receitaMes * diasNoMes) / diasDecorridos : receitaMes;
+  const projecaoDiarias = diasDecorridos > 0 ? (totDiariasMes * diasNoMes) / diasDecorridos : totDiariasMes;
+  const pctMetaReceita = metaReceita > 0 ? Math.min(100, (receitaMes / metaReceita) * 100) : null;
+  const pctMetaDiarias = metaDiarias > 0 ? Math.min(100, (totDiariasMes / metaDiarias) * 100) : null;
+  const faltaReceita = metaReceita > 0 ? Math.max(0, metaReceita - receitaMes) : null;
+
   // previsão de receita (próximos 30 dias)
   const receitaPrevista30 = (previstas30 || []).reduce((s: number, r: any) => s + Number(r.valor_total), 0);
   const diariasPrevistas30 = (previstas30 || []).reduce((s: number, r: any) => s + Number(r.diarias), 0);
@@ -110,14 +141,6 @@ export default async function DashboardPage() {
     const nome = (r.clientes?.nome ?? "hóspede").split(" ")[0];
     return whatsappLink(r.clientes?.celular || r.clientes?.telefone, msgLembreteCheckout({ nome, checkout: fmtData(r.checkout) }));
   };
-  const WaButton = ({ href }: { href: string | null }) =>
-    href ? (
-      <a href={href} target="_blank" rel="noreferrer" title="Enviar WhatsApp" aria-label="Enviar WhatsApp"
-         className="rounded-lg border border-emerald-200 p-1.5 text-emerald-600 transition hover:bg-emerald-50">
-        <MessageCircle size={14} />
-      </a>
-    ) : null;
-
   return (
     <>
       <PageHeader
@@ -177,6 +200,62 @@ export default async function DashboardPage() {
         />
       </div>
 
+      {/* Metas & pickup do mês */}
+      <section className="mt-4 card overflow-hidden">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-pine-100 px-5 py-3">
+          <div>
+            <h2 className="flex items-center gap-2 font-display text-base font-semibold text-pine-950"><Target size={17} className="text-brass-500" /> Metas &amp; pickup do mês</h2>
+            <p className="text-[10px] text-pine-600/80">Competência check-out · dia {diasDecorridos} de {diasNoMes} · ritmo comparado ao mesmo período de {new Date(yy, mm - 2, 1).toLocaleDateString("pt-BR", { month: "long" })}</p>
+          </div>
+          {metasOk ? (
+            <Link href="/configuracoes" className="text-[11px] font-semibold text-pine-700 hover:underline">Editar metas →</Link>
+          ) : (
+            <span className="text-[10px] text-amber-800">Rode <code>0011_metas.sql</code> para ativar metas</span>
+          )}
+        </div>
+        <div className="grid gap-4 p-5 md:grid-cols-3">
+          <div>
+            <p className="text-[10px] font-bold uppercase tracking-widest text-pine-600">Receita do mês {metaReceita > 0 ? `· meta ${fmtMoeda(metaReceita)}` : "· sem meta"}</p>
+            <p className="mt-1 font-display text-2xl font-bold tabular-nums text-pine-950">{fmtMoeda(receitaMes)}</p>
+            {pctMetaReceita !== null && (
+              <>
+                <div className="mt-1.5 h-2.5 overflow-hidden rounded-full bg-pine-100"><div className="h-full rounded-full bg-gradient-to-r from-brass-500 to-pine-700 transition-all" style={{ width: `${pctMetaReceita}%` }} /></div>
+                <p className="mt-1 text-[10px] text-pine-600"><strong>{pctMetaReceita.toFixed(0)}%</strong> da meta{faltaReceita !== null && faltaReceita > 0 ? ` · faltam ${fmtMoeda(faltaReceita)}` : " · meta atingida 🎉"}</p>
+              </>
+            )}
+            <p className="mt-1.5 text-[10px] text-pine-600">Projeção de fechamento: <strong>{fmtMoeda(projecaoReceita)}</strong> no ritmo atual</p>
+          </div>
+          <div>
+            <p className="text-[10px] font-bold uppercase tracking-widest text-pine-600">Diárias vendidas {metaDiarias > 0 ? `· meta ${metaDiarias}` : "· sem meta"}</p>
+            <p className="mt-1 font-display text-2xl font-bold tabular-nums text-pine-950">{totDiariasMes}{metaDiarias > 0 && <span className="text-base font-semibold text-pine-500"> / {metaDiarias}</span>}</p>
+            {pctMetaDiarias !== null && (
+              <div className="mt-1.5 h-2.5 overflow-hidden rounded-full bg-pine-100"><div className="h-full rounded-full bg-gradient-to-r from-brass-500 to-pine-700 transition-all" style={{ width: `${pctMetaDiarias}%` }} /></div>
+            )}
+            <p className="mt-1.5 text-[10px] text-pine-600">Projeção: <strong>{Math.round(projecaoDiarias)} diária(s)</strong> no ritmo atual · {totalAcom ?? 0} acomodações</p>
+          </div>
+          <div>
+            <p className="text-[10px] font-bold uppercase tracking-widest text-pine-600">Pickup — ritmo vs mês anterior</p>
+            <div className="mt-1 space-y-1.5 text-[11px]">
+              <p className="flex items-center justify-between gap-2">
+                <span className="text-pine-700">Receita (mesmo período)</span>
+                <span className={`inline-flex items-center gap-1 font-semibold tabular-nums ${paceReceita === null ? "text-pine-500" : paceReceita >= 0 ? "text-emerald-700" : "text-red-700"}`}>
+                  {paceReceita === null ? "sem base" : <>{paceReceita >= 0 ? <ArrowUpRight size={12} /> : <ArrowDownRight size={12} />}{paceReceita >= 0 ? "+" : "−"}{Math.abs(paceReceita)}%</>}
+                  <span className="font-normal text-pine-500">· {fmtMoeda(receitaPrevSame)} no mês ant.</span>
+                </span>
+              </p>
+              <p className="flex items-center justify-between gap-2">
+                <span className="text-pine-700">Diárias (mesmo período)</span>
+                <span className={`inline-flex items-center gap-1 font-semibold tabular-nums ${paceDiarias === null ? "text-pine-500" : paceDiarias >= 0 ? "text-emerald-700" : "text-red-700"}`}>
+                  {paceDiarias === null ? "sem base" : <>{paceDiarias >= 0 ? <ArrowUpRight size={12} /> : <ArrowDownRight size={12} />}{paceDiarias >= 0 ? "+" : "−"}{Math.abs(paceDiarias)}%</>}
+                  <span className="font-normal text-pine-500">· {diariasPrevSame} no mês ant.</span>
+                </span>
+              </p>
+              {deltaMes !== null && <p className="border-t border-pine-100 pt-1.5 text-[10px] text-pine-600/80">vs mês anterior fechado: <strong>{deltaMes >= 0 ? "+" : "−"}{Math.abs(deltaMes)}%</strong> na receita ({fmtMoeda(receitaMesAnterior)})</p>}
+            </div>
+          </div>
+        </div>
+      </section>
+
       {/* Operação de hoje: agir sem sair do painel */}
       <section className="mt-6">
         <div className="mb-2 flex items-center justify-between gap-3">
@@ -200,7 +279,7 @@ export default async function DashboardPage() {
                       <p className="text-[10px] text-pine-600/70">{r.acomodacoes?.nome}</p>
                     </div>
                     <div className="flex shrink-0 items-center gap-1.5">
-                      <WaButton href={wa} />
+                      <WaLink href={wa} />
                       <form action={setReservaStatus}>
                         <input type="hidden" name="id" value={r.id} /><input type="hidden" name="status" value="checkin" />
                         <button title="Confirmar check-in" className="rounded-lg border border-emerald-200 px-2 py-1.5 text-[10px] font-bold uppercase tracking-wide text-emerald-700 transition hover:bg-emerald-50">Check-in</button>
@@ -228,7 +307,7 @@ export default async function DashboardPage() {
                       <p className="text-[10px] text-pine-600/70">{r.acomodacoes?.nome}{saldo > 0.009 && <span className="ml-1.5 font-semibold text-red-600">saldo {fmtMoeda(saldo)}</span>}</p>
                     </div>
                     <div className="flex shrink-0 items-center gap-1.5">
-                      <WaButton href={waSaida(r)} />
+                      <WaLink href={waSaida(r)} />
                       <form action={setReservaStatus}>
                         <input type="hidden" name="id" value={r.id} /><input type="hidden" name="status" value="checkout" />
                         <ConfirmCheckoutButton saldo={saldo} title="Check-out" className={`rounded-lg border px-2 py-1.5 text-[10px] font-bold uppercase tracking-wide transition ${saldo > 0.009 ? "border-amber-300 text-amber-800 hover:bg-amber-50" : "border-sky-200 text-sky-700 hover:bg-sky-50"}`}>Check-out</ConfirmCheckoutButton>
@@ -254,7 +333,7 @@ export default async function DashboardPage() {
                     <p className="text-[10px] text-pine-600/70">{r.acomodacoes?.nome}</p>
                   </div>
                   <div className="flex shrink-0 items-center gap-1.5">
-                    <WaButton href={waChegada(r)} />
+                    <WaLink href={waChegada(r)} />
                     <span className="shrink-0 rounded-lg border border-pine-100 bg-cream px-2 py-1 text-[10px] font-semibold text-pine-800">{fmtData(r.checkin)}</span>
                   </div>
                 </li>

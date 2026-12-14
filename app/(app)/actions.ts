@@ -92,7 +92,7 @@ async function salvarClienteCore(formData: FormData): Promise<{ ok?: string; err
     uf: String(formData.get("uf") || "").trim().toUpperCase() || null,
   };
   if (!payload.nome) return { erro: "Nome é obrigatório." };
-  let error;
+  let error: any;
   if (id) {
     ({ error } = await supabase.from("clientes").update(payload).eq("id", id));
   } else {
@@ -836,7 +836,7 @@ export async function importarIcs(formData: FormData) {
   if (conteudo.length > 512 * 1024) fail("/configuracoes", "Feed muito grande (máx. 512 KB).");
 
   const { parseIcs } = await import("@/lib/ical");
-  let events;
+  let events: any[];
   try {
     events = parseIcs(conteudo);
   } catch {
@@ -1015,4 +1015,28 @@ export async function salvarPosVendaConfig(formData: FormData) {
   revalidatePath("/configuracoes");
   revalidatePath("/pos-venda");
   ok("/configuracoes", "Pós-venda atualizado.");
+}
+
+export async function salvarMetas(formData: FormData) {
+  const { supabase, user } = await requireAdmin();
+  const rawReceita = String(formData.get("meta_receita_mes") ?? "").trim();
+  const rawDiarias = String(formData.get("meta_diarias_mes") ?? "").trim();
+  const metaReceita = rawReceita === "" ? null : Number(rawReceita.replace(/\./g, "").replace(",", "."));
+  const metaDiarias = rawDiarias === "" ? null : Number(rawDiarias);
+  if (metaReceita !== null && (!Number.isFinite(metaReceita) || metaReceita < 0)) fail("/configuracoes", "Meta de receita inválida.");
+  if (metaDiarias !== null && (!Number.isFinite(metaDiarias) || metaDiarias < 0 || !Number.isInteger(metaDiarias))) fail("/configuracoes", "Meta de diárias deve ser um número inteiro ≥ 0.");
+  if (metaReceita !== null && metaReceita > 100_000_000) fail("/configuracoes", "Meta de receita alta demais — confira o valor.");
+  if (metaDiarias !== null && metaDiarias > 10000) fail("/configuracoes", "Meta de diárias alta demais — confira o valor.");
+  const { data: est, error: probe } = await supabase.from("estabelecimento").select("id").limit(1).maybeSingle();
+  if (probe) fail("/configuracoes", "Rode a migration 0011_metas.sql no Supabase.");
+  const probeCols = await supabase.from("estabelecimento").select("meta_receita_mes, meta_diarias_mes").limit(1);
+  if (probeCols.error) fail("/configuracoes", "Rode a migration 0011_metas.sql no Supabase.");
+  if (est) {
+    const { error } = await supabase.from("estabelecimento").update({ meta_receita_mes: metaReceita, meta_diarias_mes: metaDiarias }).eq("id", (est as any).id);
+    if (error) fail("/configuracoes", errMsg(error));
+  }
+  await audit(supabase, user.id, "edição", "estabelecimento", `Metas do mês atualizadas (receita: ${metaReceita === null ? "—" : fmtMoeda(metaReceita)} · diárias: ${metaDiarias ?? "—"})`);
+  revalidatePath("/");
+  revalidatePath("/configuracoes");
+  ok("/configuracoes", "Metas do mês atualizadas.");
 }

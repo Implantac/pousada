@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from "next/server";
+import { type NextRequest, NextResponse } from "next/server";
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 
@@ -55,7 +55,7 @@ export async function GET(request: NextRequest) {
       totMes.diarias += a.diarias;
       totMes.faturado += a.faturado;
     }
-    const diasTotalJanela = meses.reduce((s, m) => s + (m.key === hojeS.slice(0, 7) ? diaAtual : m.dias), 0);
+    const _diasTotalJanela = meses.reduce((s, m) => s + (m.key === hojeS.slice(0, 7) ? diaAtual : m.dias), 0);
     const lines = ["Mês;Reservas finalizadas;Diárias;Ocupação %;Faturado;Recebido;ADR;RevPAR"];
     for (const m of meses) {
       const a = agg.get(m.key)!;
@@ -114,6 +114,9 @@ export async function GET(request: NextRequest) {
     const comp = p.get("comp") === "checkin" ? "checkin" : "checkout";
     const fmt2 = (n: number) => n.toFixed(2).replace(".", ",");
     const { data: finR } = await supabase.from("reservas").select("valor_total, valor_pago").eq("status", "checkout").gte(comp, de).lte(comp, ate);
+    const { data: estornoRows } = await supabase.from("logs").select("descricao").eq("acao", "estorno").gte("created_at", `${de}T00:00:00`).lte("created_at", `${ate}T23:59:59`);
+    const { sumEstornos } = await import("@/lib/estornos");
+    const estornos = sumEstornos(((estornoRows || []) as any[]));
     const { data: cons } = await supabase.from("consumo").select("total").gte("created_at", `${de}T00:00:00`).lte("created_at", `${ate}T23:59:59`);
     const despesasRes = await supabase.from("despesas").select("categoria, descricao, valor, data").gte("data", de).lte("data", ate).order("data");
     const receitaHosp = ((finR || []) as any[]).reduce((s, r) => s + Number(r.valor_total), 0);
@@ -137,6 +140,8 @@ export async function GET(request: NextRequest) {
       `Receita de consumos (frigobar/bar);${fmt2(receitaConsumo)}`,
       `Total de receitas;${fmt2(receitaTotal)}`,
       `Recebido (entrada de caixa hospedagem);${fmt2(recebido)}`,
+      `Estornos devolvidos (devoluções em cancelamentos);-${fmt2(estornos.total)}`,
+      `Recebido líquido;${fmt2(Math.max(0, recebido + receitaConsumo - estornos.total))}`,
       "",
       "Despesas por categoria",
     ];
@@ -159,7 +164,7 @@ export async function GET(request: NextRequest) {
     const hojeS = new Date().toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" });
     const inicio12 = new Date(new Date(hojeS + "T00:00:00").getTime() - 365 * 864e5).toLocaleDateString("sv-SE");
     let res: any = await supabase.from("reservas").select("checkin, created_at, cliente_id, status, canal, valor_total, valor_pago, diarias").gte("created_at", inicio12 + "T00:00:00");
-    let canalOk = !res.error;
+    const canalOk = !res.error;
     if (res.error) res = await supabase.from("reservas").select("checkin, created_at, cliente_id, status, valor_total, valor_pago, diarias").gte("created_at", inicio12 + "T00:00:00");
     const all12 = (res.data || []) as any[];
     const checkout12 = all12.filter((r) => r.status === "checkout");

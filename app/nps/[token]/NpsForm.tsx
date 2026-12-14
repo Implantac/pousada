@@ -9,7 +9,7 @@ export default function NpsForm(props: { token: string; googleUrl: string | null
   const [erro, setErro] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
   const [enviado, setEnviado] = useState<number | null>(null);
-  const router = useRouter();
+  const _router = useRouter();
 
   if (enviado !== null) {
     const feliz = enviado >= 9;

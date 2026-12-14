@@ -6,9 +6,10 @@ import DespesaForm from "@/components/DespesaForm";
 import DeleteDespesaButton from "@/components/DeleteDespesaButton";
 import { fecharDia } from "../actions";
 import { whatsappLink } from "@/lib/whatsapp";
+import { sumEstornos } from "@/lib/estornos";
 import { Wallet, Receipt, PiggyBank, Scale, TrendingUp, TrendingDown, ListChecks, FileDown, MoonStar, MessageCircle, Lock, Printer } from "lucide-react";
 
-const DESPESA_CATEGORIAS = ["Limpeza", "Manutenção", "Lavanderia", "Alimentação & café da manhã", "Energia / água / internet", "Salários & encargos", "Impostos & taxas", "Marketing & vendas", "Compras gerais", "Outros"];
+const _DESPESA_CATEGORIAS = ["Limpeza", "Manutenção", "Lavanderia", "Alimentação & café da manhã", "Energia / água / internet", "Salários & encargos", "Impostos & taxas", "Marketing & vendas", "Compras gerais", "Outros"];
 
 export const dynamic = "force-dynamic";
 
@@ -26,12 +27,14 @@ export default async function FinanceiroPage(
   const inicio = `${mes}-01`;
   const fim = new Date(y, m, 0).toISOString().slice(0, 10);
 
-  const [{ data: reservas }, { data: formas }, { data: consumos }, despesasRes] = await Promise.all([
+  const [{ data: reservas }, { data: formas }, { data: consumos }, despesasRes, estornosRes] = await Promise.all([
     supabase.from("reservas").select("checkout, checkin, valor_total, valor_pago, diarias, forma_pagamento_id").eq("status", "checkout").gte(comp, inicio).lte(comp, fim),
     supabase.from("formas_pagamento").select("id, nome"),
     supabase.from("consumo").select("total, created_at").gte("created_at", `${inicio}T00:00:00`).lte("created_at", `${fim}T23:59:59`),
     supabase.from("despesas").select("id, data, categoria, descricao, valor").gte("data", inicio).lte("data", fim).order("data", { ascending: false }),
+    supabase.from("logs").select("id, created_at, descricao").eq("acao", "estorno").gte("created_at", `${inicio}T00:00:00`).lte("created_at", `${fim}T23:59:59`),
   ]);
+  const estornos = sumEstornos(((estornosRes?.data || []) as any[]));
   const despesasTabelaOk = !despesasRes.error;
   const despesasList = ((despesasRes.data || []) as any[]);
 
@@ -199,7 +202,7 @@ export default async function FinanceiroPage(
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-pine-100 px-5 py-3">
           <div>
             <h2 className="font-display text-lg font-semibold text-pine-950">DRE simplificado — {mes.split("-").reverse().join("/")}</h2>
-            <p className="text-[11px] text-pine-600/80">Competência: hóspedes com check-out no mês · consumos por data de consumo · despesas lançadas no período</p>
+            <p className="text-[11px] text-pine-600/80">Competência: hóspedes com check-out no mês · consumos por data de consumo · despesas lançadas no período · estornos conforme Auditoria</p>
           </div>
           <a href={`/api/relatorio?tipo=dre&de=${inicio}&ate=${fim}&comp=${comp}`} className="btn-ghost !px-3 !py-1.5 text-xs"><FileDown size={14} /> Exportar CSV</a>
         </div>
@@ -210,6 +213,7 @@ export default async function FinanceiroPage(
             <div className="mt-3 space-y-2 text-sm">
               <div className="flex items-center justify-between gap-3"><span className="text-pine-800">Hospedagem (faturado)</span><span className="font-semibold text-pine-950">{fmtMoeda(totalHospedagens)}</span></div>
               <div className="flex items-center justify-between gap-3"><span className="text-pine-800">Consumos (frigobar/bar)</span><span className="font-semibold text-pine-950">{fmtMoeda(totalConsumo)}</span></div>
+              <div className="flex items-center justify-between gap-3"><span className="text-red-800">Estornos devolvidos</span><span className="font-semibold text-red-800">− {fmtMoeda(estornos.total)}</span></div>
             </div>
             <div className="mt-3 border-t border-pine-100 pt-3">
               <div className="flex items-center justify-between gap-3"><span className="font-semibold text-pine-950">Total de receitas</span><span className="font-display text-lg font-bold text-emerald-700">{fmtMoeda(receitaTotal)}</span></div>
@@ -244,6 +248,8 @@ export default async function FinanceiroPage(
             <div className="mt-4 space-y-1.5 text-[11px] text-pine-700">
               <div className="flex items-center justify-between"><span>Recebido no mês</span><span className="font-semibold">{fmtMoeda(recebido + totalConsumo)}</span></div>
               <div className="flex items-center justify-between"><span>A receber (hospedagem)</span><span className="font-semibold">{fmtMoeda(Math.max(0, totalHospedagens - recebido))}</span></div>
+              <div className="flex items-center justify-between text-red-800"><span>Estornos devolvidos ({estornos.count})</span><span className="font-semibold">− {fmtMoeda(estornos.total)}</span></div>
+              <div className="flex items-center justify-between border-t border-pine-100 pt-1.5"><span>Recebido líquido (hospedagem)</span><span className="font-semibold">{fmtMoeda(Math.max(0, recebido + totalConsumo - estornos.total))}</span></div>
             </div>
             <div className="mt-3 rounded-xl border border-pine-100 bg-cream px-4 py-2.5 text-[10px] text-pine-600/80">
               <strong>Leitura:</strong> margem &gt; 40% costuma ser saudável para pousadas; abaixo de 15% acenda o alerta de custos ou tarifas.

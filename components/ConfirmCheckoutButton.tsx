@@ -1,5 +1,5 @@
 "use client";
-import React from "react";
+import type React from "react";
 
 /**
  * Botão de submit com confirmação quando há saldo pendente no checkout.

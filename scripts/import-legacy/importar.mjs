@@ -15,12 +15,12 @@
  * Idempotente por chaves naturais; duplicados são pulados, nunca sobrescritos.
  * Nada é apagado em nenhuma hipótese.
  */
-import { readFileSync, existsSync } from "fs";
-import path from "path";
+import { readFileSync, existsSync } from "node:fs";
+import path from "node:path";
 import { createClient } from "@supabase/supabase-js";
 
 /* ---------- util: websocket shim (Node 20) ---------- */
-globalThis.WebSocket ??= class { constructor() {} };
+globalThis.WebSocket ??= class { };
 
 /* ---------- args ---------- */
 const argv = process.argv.slice(2);
@@ -38,7 +38,7 @@ function loadEnvFile(p) {
     const m = line.match(/^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=(.*)$/);
     if (!m) continue;
     const key = m[1];
-    let val = m[2].trim().replace(/^["']|["']$/g, "");
+    const val = m[2].trim().replace(/^["']|["']$/g, "");
     if (!(key in process.env)) process.env[key] = val;
   }
 }
@@ -59,7 +59,7 @@ const pick = (row, aliases) => { for (const a of aliases) { const v = row[a]; if
 
 /* ---------- util: CSV ---------- */
 function readCsv(file) {
-  let buf = readFileSync(file);
+  const buf = readFileSync(file);
   let text = buf.toString("utf8");
   if (text.includes("�")) text = buf.toString("latin1");        // phpMyAdmin legado frequentemente exporta latin1
   text = text.replace(/^﻿/, "");                                  // BOM
@@ -88,7 +88,7 @@ function parseDate(v) {
   if (!v) return null;
   const s = String(v).trim();
   let m = s.match(/^(\d{4})-(\d{2})-(\d{2})/); if (m) return `${m[1]}-${m[2]}-${m[3]}`;
-  m = s.match(/^(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{4})/); if (m) return `${m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}`;
+  m = s.match(/^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})/); if (m) return `${m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}`;
   return null;
 }
 function parseMoeda(v) {

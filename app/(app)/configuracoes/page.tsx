@@ -5,8 +5,8 @@ import SubmitButton from "@/components/SubmitButton";
 import { saveLogo } from "../actions";
 import EstabelecimentoForm from "@/components/EstabelecimentoForm";
 import IcalSync from "@/components/IcalSync";
-import { salvarHousekeepingPin, salvarPosVendaConfig } from "../actions";
-import { ImageUp, Sparkles, HeartHandshake } from "lucide-react";
+import { salvarHousekeepingPin, salvarPosVendaConfig, salvarMetas } from "../actions";
+import { ImageUp, Sparkles, HeartHandshake, Target } from "lucide-react";
 import { headers } from "next/headers";
 
 export const dynamic = "force-dynamic";
@@ -30,6 +30,11 @@ export default async function ConfiguracoesPage(props: { searchParams: Promise<{
   const tplRes = await supabase.from("pos_venda_templates").select("chave, nome, corpo, ativo");
   const templates = Object.fromEntries(((tplRes.data || []) as any[]).map((t) => [t.chave, t]));
   const tplTabelaOk = !tplRes.error;
+  const metasProbe = await supabase.from("estabelecimento").select("id, meta_receita_mes, meta_diarias_mes").limit(1).maybeSingle();
+  const metasOk = !metasProbe.error;
+  const metaReceita = metasOk ? (metasProbe.data as any)?.meta_receita_mes : null;
+  const metaDiarias = metasOk ? (metasProbe.data as any)?.meta_diarias_mes : null;
+
   const PV_CAMPOS: { chave: string; label: string }[] = [
     { chave: "agradecimento", label: "Agradecimento (D+1 do check-out)" },
     { chave: "nps", label: "Pedido de avaliação (NPS 0–10)" },
@@ -88,6 +93,24 @@ export default async function ConfiguracoesPage(props: { searchParams: Promise<{
           </div>
           <div><button className="btn-primary" type="submit">Salvar pós-venda</button></div>
         </form>
+      </section>
+
+      <section className="card mt-5 p-6">
+        <h2 className="flex items-center gap-2 font-display text-base font-semibold text-pine-950"><Target size={18} className="text-brass-500" /> Metas do mês</h2>
+        <p className="mt-1 text-xs text-pine-600">Receita e diárias esperadas para o mês (competência check-out). O <strong>Painel</strong> mostra o progresso, o ritmo (pace vs mesmo período do mês anterior) e a projeção de fechamento.</p>
+        {!metasOk && <p className="mt-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] text-amber-800">Rode a migration <code>0011_metas.sql</code> no SQL Editor para ativar as metas.</p>}
+        <form action={salvarMetas} className="mt-3 flex max-w-2xl flex-wrap items-end gap-3">
+          <label className="block">
+            <span className="label">Meta de receita do mês (R$)</span>
+            <input type="number" name="meta_receita_mes" min={0} step="0.01" inputMode="decimal" defaultValue={metaReceita ?? ""} placeholder="ex.: 25000" className="input w-44" disabled={!metasOk} />
+          </label>
+          <label className="block">
+            <span className="label">Meta de diárias vendidas</span>
+            <input type="number" name="meta_diarias_mes" min={0} step="1" inputMode="numeric" defaultValue={metaDiarias ?? ""} placeholder="ex.: 90" className="input w-40" disabled={!metasOk} />
+          </label>
+          <button className="btn-primary" type="submit" disabled={!metasOk}>Salvar metas</button>
+        </form>
+        <p className="mt-1.5 text-[10px] text-pine-600/70">Deixe em branco para remover a meta. A comparação usa check-outs do mês atual.</p>
       </section>
 
       <section className="card mt-5 p-6">

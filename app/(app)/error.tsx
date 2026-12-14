@@ -4,7 +4,7 @@ import { useEffect } from "react";
 import { reportError } from "@/lib/observability";
 import { AlertTriangle, RotateCcw } from "lucide-react";
 
-export default function Error({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
+export default function ErrorBoundary({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
   useEffect(() => {
     reportError(error, { area: "app-error-boundary", digest: error?.digest });
   }, [error]);

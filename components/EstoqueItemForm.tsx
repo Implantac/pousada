@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { salvarItemEstoqueAction } from "@/app/(app)/actions";
 import { Field } from "@/components/ui";
-import { CheckCircle2, AlertCircle, Boxes } from "lucide-react";
+import { CheckCircle2, AlertCircle, } from "lucide-react";
 
 type ActionState = { ok?: string; erro?: string };
 

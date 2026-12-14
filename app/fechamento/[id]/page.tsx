@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { supabaseServer } from "@/lib/supabase/server";
-import { fmtMoeda, fmtData, hojeISO } from "@/lib/utils";
+import { fmtMoeda, fmtData, } from "@/lib/utils";
 import { BedDouble, CalendarDays, MessageCircle, Lock } from "lucide-react";
 import PrintButton from "@/components/PrintButton";
 

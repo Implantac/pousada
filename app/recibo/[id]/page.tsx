@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { supabaseServer } from "@/lib/supabase/server";
-import { fmtMoeda, fmtData, fmtDataHora, hojeISO } from "@/lib/utils";
+import { fmtMoeda, fmtData, fmtDataHora, } from "@/lib/utils";
 import PrintButton from "@/components/PrintButton";
 import { ArrowLeft, BedDouble, Mail, MessageCircle } from "lucide-react";
 import { whatsappLink } from "@/lib/whatsapp";

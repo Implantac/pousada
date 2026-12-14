@@ -1,12 +1,12 @@
 import Link from "next/link";
 import { supabaseServer } from "@/lib/supabase/server";
 import { PageHeader, Banner, StatCard } from "@/components/ui";
-import { fmtMoeda, fmtData, hojeISO, diffDias } from "@/lib/utils";
+import { fmtData, hojeISO, diffDias } from "@/lib/utils";
 import { renderTemplate } from "@/lib/posVenda";
 import { whatsappLink } from "@/lib/whatsapp";
 import CopyLink from "@/components/CopyLink";
 import { headers } from "next/headers";
-import { HeartHandshake, MessageCircle, Crown, Star, Meh, TriangleAlert, BedDouble, CalendarDays } from "lucide-react";
+import { HeartHandshake, MessageCircle, Crown, Star, Meh, TriangleAlert, BedDouble, } from "lucide-react";
 
 export const dynamic = "force-dynamic";
 
@@ -56,7 +56,7 @@ export default async function PosVendaPage(props: { searchParams: Promise<{ ok?:
   const host = h.get("x-forwarded-host") ?? h.get("host") ?? "pousada-sossego.vercel.app";
   const proto = h.get("x-forwarded-proto") ?? "https";
   const base = `${proto}://${host}`;
-  const foneEst = est?.celular || est?.telefone;
+  const _foneEst = est?.celular || est?.telefone;
   const hojeFmt = fmtData(hoje);
 
   const cards = (co45.data || []) as any[];

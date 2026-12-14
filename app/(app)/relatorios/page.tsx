@@ -106,7 +106,7 @@ export default async function RelatoriosPage(
     .map((r) => {
       const c = new Date(r.created_at);
       const ci = new Date(String(r.checkin) + "T00:00:00");
-      if (isNaN(c.getTime()) || isNaN(ci.getTime())) return null;
+      if (Number.isNaN(c.getTime()) || Number.isNaN(ci.getTime())) return null;
       const d = Math.round((ci.getTime() - c.getTime()) / 864e5);
       return d >= 0 ? d : null;
     })
