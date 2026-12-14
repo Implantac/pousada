@@ -6,7 +6,7 @@ import { renderTemplate } from "@/lib/posVenda";
 import { whatsappLink } from "@/lib/whatsapp";
 import CopyLink from "@/components/CopyLink";
 import { headers } from "next/headers";
-import { HeartHandshake, MessageCircle, Crown, Star, Meh, TriangleAlert, BedDouble, } from "lucide-react";
+import { HeartHandshake, MessageCircle, Crown, Star, Meh, TriangleAlert, BedDouble, FileDown } from "lucide-react";
 
 export const dynamic = "force-dynamic";
 
@@ -102,7 +102,7 @@ export default async function PosVendaPage(props: { searchParams: Promise<{ ok?:
       <PageHeader
         title="Pós-venda"
         subtitle="Agradeça, escute o NPS e reative quem não volta"
-        actions={<Link href="/configuracoes" className="text-[11px] font-semibold text-pine-700 hover:underline">Editar templates e Google →</Link>}
+        actions={<div className="flex items-center gap-3"><a href="/api/relatorio?tipo=nps" className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-pine-700 hover:underline" title="Baixar todas as respostas NPS em CSV"><FileDown size={13} /> Exportar NPS (CSV)</a><Link href="/configuracoes" className="text-[11px] font-semibold text-pine-700 hover:underline">Editar templates e Google →</Link></div>}
       />
       <Banner searchParams={searchParams} />
 

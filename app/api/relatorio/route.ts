@@ -107,6 +107,34 @@ export async function GET(request: NextRequest) {
       },
     });
   }
+  // Modo NPS: CSV das respostas NPS do período (filtro opcional ?de=&ate= por created_at)
+  if (p.get("tipo") === "nps") {
+    const hojeS = new Date().toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" });
+    const de = /^\d{4}-\d{2}-\d{2}$/.test(p.get("de") || "") ? p.get("de")! : "2000-01-01";
+    const ate = /^\d{4}-\d{2}-\d{2}$/.test(p.get("ate") || "") ? p.get("ate")! : hojeS;
+    const { data: rows } = await supabase
+      .from("nps_respostas")
+      .select("id, nota, comentario, created_at, reserva_id, reservas(clientes(nome))")
+      .gte("created_at", `${de}T00:00:00`)
+      .lte("created_at", `${ate}T23:59:59`)
+      .order("created_at", { ascending: false });
+    const esc = (v: unknown) => {
+      const s2 = String(v ?? "").replace(/"/g, '""');
+      return /[;"\n]/.test(s2) ? `"${s2}"` : s2;
+    };
+    const lines = ["Data;Reserva;Hóspede;Nota;Comentário"];
+    for (const r of ((rows || []) as any[])) {
+      const nome = r.reservas?.clientes?.nome ?? "";
+      lines.push(`${new Date(r.created_at).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" })};${r.reserva_id ?? ""};${esc(nome)};${r.nota};${esc(r.comentario ?? "")}`);
+    }
+    const csv = "\ufeff" + lines.join("\r\n");
+    return new NextResponse(csv, {
+      headers: {
+        "Content-Type": "text/csv; charset=utf-8",
+        "Content-Disposition": `attachment; filename="nps-${de}-a-${ate}.csv"`,
+      },
+    });
+  }
   // Modo DRE: CSV do DRE simplificado do período
   if (p.get("tipo") === "dre") {
     const de = /^\d{4}-\d{2}-\d{2}$/.test(p.get("de") || "") ? p.get("de")! : new Date(new Date().getFullYear(), new Date().getMonth(), 1).toLocaleDateString("sv-SE");

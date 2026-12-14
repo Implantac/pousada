@@ -28,3 +28,10 @@ export const msgAgradecimento = (p: { nome: string }) =>
   `Olá, ${p.nome}! Muito obrigado pela sua estadia na *Pousada do Sossego*. Foi uma alegria receber você!\n` +
   `Se puder dedicar um minutinho, sua avaliação no Google ajuda muito a gente: basta buscar "Pousada do Sossego".\n` +
   `Esperamos você de volta em breve!`;
+
+export const msgCobrancaSaldo = (p: { nome: string; id: number; saldo: string; contexto: "checkin" | "check-out" | "reserva" }) =>
+  `Olá, ${p.nome}! Aqui é da *Pousada do Sossego*. Tudo bem?\n` +
+  (p.contexto === "check-out"
+    ? `Consta em aberto o saldo de *${p.saldo}* da sua estadia (reserva nº ${p.id}).`
+    : `Consta em aberto o saldo de *${p.saldo}* da reserva nº ${p.id}.`) +
+  `\nPode nos enviar um Pix ou nos avisar como prefere pagar. Obrigado pela confiança!`;

@@ -175,6 +175,10 @@ supabase/migrations/    # schema + RLS + buckets/policies + seeds
 
 ---
 
+## Cobrança de saldo e NPS (CSV)
+- **Reservas**: ícone âmbar de cobrança aparece quando há saldo a receber — 1 toque abre o WhatsApp com a mensagem pronta.
+- **Pós-venda**: “Exportar NPS (CSV)” baixa todas as respostas (data, hóspede, nota, comentário).
+
 ## Auditoria e sessões (`/logs`, admin)
 - **Auditoria** (`acao`, usuário, descrição) + **Acessos da equipe**: nome, e-mail, nível, ativo e **último login** de cada conta (via service role). Use para desligar contas obsoletas em Funcionários.
 

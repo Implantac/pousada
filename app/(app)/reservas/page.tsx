@@ -3,8 +3,8 @@ import { supabaseServer } from "@/lib/supabase/server";
 import { fmtMoeda, fmtData } from "@/lib/utils";
 import { PageHeader, Banner, StatusBadge, EmptyState } from "@/components/ui";
 import { setReservaStatus } from "../actions";
-import { Plus, ArrowRightToLine, ArrowLeftToLine, Printer, MessageCircle, Banknote, ShoppingCart } from "lucide-react";
-import { whatsappLink, msgConfirmacaoReserva, msgLembreteCheckout, msgAgradecimento } from "@/lib/whatsapp";
+import { Plus, ArrowRightToLine, ArrowLeftToLine, Printer, MessageCircle, Banknote, ShoppingCart, HandCoins } from "lucide-react";
+import { whatsappLink, msgConfirmacaoReserva, msgLembreteCheckout, msgAgradecimento, msgCobrancaSaldo } from "@/lib/whatsapp";
 import ConfirmCheckoutButton from "@/components/ConfirmCheckoutButton";
 import CancelReservaButton from "@/components/CancelReservaButton";
 
@@ -55,6 +55,16 @@ export default async function ReservasPage(
     if (r.status === "checkin") return whatsappLink(tel, msgLembreteCheckout({ nome, checkout: fmtData(r.checkout) }));
     if (r.status === "checkout") return whatsappLink(tel, msgAgradecimento({ nome }));
     return null;
+  };
+  const cobrancaDe = (r: any) => {
+    const cli = r.clientes ?? {};
+    const nome = (cli.nome ?? "hóspede").split(" ")[0];
+    const tel = cli.celular || cli.telefone;
+    const saldo = saldoDe(r);
+    if (saldo <= 0.009) return null;
+    if (r.status !== "reservada" && r.status !== "checkin") return null;
+    const contexto: "check-out" | "reserva" = r.status === "checkin" ? "check-out" : "reserva";
+    return whatsappLink(tel, msgCobrancaSaldo({ nome, id: r.id, saldo: fmtMoeda(saldo), contexto }));
   };
   if (q) {
     const needle = q.toLowerCase();
@@ -146,6 +156,17 @@ export default async function ReservasPage(
                             <ArrowLeftToLine size={16} />
                           </ConfirmCheckoutButton>
                         </form>
+                      )}
+                      {cobrancaDe(r) && (
+                        <a
+                          href={cobrancaDe(r)!}
+                          target="_blank"
+                          rel="noreferrer"
+                          title="Cobrar saldo via WhatsApp (mensagem pronta)"
+                          className="rounded-lg border border-amber-300 bg-amber-50 p-2 text-amber-800 transition hover:bg-amber-100"
+                        >
+                          <HandCoins size={16} />
+                        </a>
                       )}
                       {wppDe(r) && (
                         <a
@@ -242,6 +263,17 @@ export default async function ReservasPage(
                         <ArrowLeftToLine size={16} />
                       </ConfirmCheckoutButton>
                     </form>
+                  )}
+                  {cobrancaDe(r) && (
+                    <a
+                      href={cobrancaDe(r)!}
+                      target="_blank"
+                      rel="noreferrer"
+                      title="Cobrar saldo via WhatsApp (mensagem pronta)"
+                      className="rounded-lg border border-amber-300 bg-amber-50 p-2 text-amber-800 transition hover:bg-amber-100"
+                    >
+                      <HandCoins size={16} />
+                    </a>
                   )}
                   {wppDe(r) && (
                     <a
