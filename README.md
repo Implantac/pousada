@@ -38,6 +38,7 @@ Sistema de gestão hoteleira em produção, reescrito do legado PHP para uma sta
 | Fechar o dia | `/financeiro` · `/fechamento/[id]` | Night audit imutável (competência check-out) + recibo imprimível + envio WhatsApp |
 | Limpeza (housekeeping) | `/limpeza` · `/acomodacoes` | Check-out põe quarto em limpeza; camareira libera com PIN (sem dados de hóspedes) |
 | Pós-venda | `/pos-venda` · `/nps/[token]` | Agradecimento, NPS 0–10 (alerta em Auditoria se 0–6; atalho do Google se 9–10), VIP e reativação por WhatsApp |
+| Gerencial | `/gerencial` | Fechamento gerencial do mês, imprimível em PDF (Ctrl+P): visão executiva, DRE enxuto, ranking, canais, NPS, VIP |
 | Recibo | `/recibo/[id]` | Recibo imprimível por reserva |
 
 ---
@@ -171,6 +172,9 @@ supabase/migrations/    # schema + RLS + buckets/policies + seeds
 ```
 
 ---
+
+## Fechamento gerencial (PDF)
+- **`/gerencial`** (Gestão → Gerencial): documento A4 do mês — visão executiva (hospedagens, ocupação, ADR, RevPAR), DRE enxuto (receita, despesas por categoria, margem), ranking de acomodações, canais, NPS do mês, base VIP e pendências. Seletor de mês e competência (check-in/check-out). Use “Imprimir” (Ctrl/Cmd+P) → “Salvar como PDF”.
 
 ## Pós-venda / NPS
 - **Configurações → Pós-venda**: templates editáveis (marcadores `{{primeiro_nome}}`, `{{link_nps}}`…), link de avaliação do Google e regra VIP.
